@@ -115,6 +115,58 @@ details.past[open] summary{margin-bottom:10px}
 .qrcta{font-weight:800;font-size:1.1rem}
 .qrcode{font-size:1rem;color:#333}.qrcode b{letter-spacing:.15em}
 @media print{body{background:#fff;padding:0}.noprint{display:none!important}.qrcard{border-color:#000}}
+/* ---------- jukebox look for the guest pages (body.jb) ---------- */
+body.jb{background:radial-gradient(700px 380px at 50% -6%,rgba(255,46,147,.28),transparent 65%),radial-gradient(900px 500px at 50% 110%,rgba(34,227,255,.14),transparent 60%),var(--bg)}
+body.jb .wrap{position:relative;padding:26px 30px 0;border-radius:300px 300px 26px 26px;
+  background:linear-gradient(180deg,#22123f,#140a28 40%,#0f0820) padding-box,linear-gradient(180deg,#ff2e93,#b04bff 45%,#22e3ff) border-box;
+  border:6px solid transparent;box-shadow:0 0 26px rgba(255,46,147,.45),0 0 60px rgba(34,227,255,.18),inset 0 0 0 3px rgba(255,255,255,.06);overflow:hidden;gap:16px}
+/* bubble tubes down both sides */
+body.jb .wrap::before,body.jb .wrap::after{content:"";position:absolute;top:150px;bottom:150px;width:12px;border-radius:8px;
+  background:radial-gradient(circle,rgba(255,255,255,.85) 0 2px,transparent 3px) 0 0/12px 34px,linear-gradient(180deg,#ff2e93,#ff8a1f 35%,#b04bff 65%,#22e3ff);
+  box-shadow:0 0 12px rgba(255,46,147,.7);animation:bub 3.2s linear infinite;opacity:.9}
+body.jb .wrap::before{left:7px}body.jb .wrap::after{right:7px;animation-duration:2.6s}
+@keyframes bub{to{background-position:0 -340px,0 0}}
+/* the dome window at the top */
+body.jb .dome{margin:-6px -12px 0;padding:22px 0 18px;border-radius:260px 260px 16px 16px;text-align:center;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 22px),radial-gradient(circle at 50% 70%,rgba(255,46,147,.35),transparent 65%),#1a0d33;
+  border-bottom:4px solid;border-image:linear-gradient(90deg,#ff2e93,#b04bff,#22e3ff) 1;display:flex;flex-direction:column;align-items:center;gap:10px}
+body.jb .dome .logo{width:min(180px,46vw);border-radius:50%;box-shadow:0 0 0 5px #2b1850,0 0 0 8px #ff2e93,0 0 30px rgba(255,46,147,.6)}
+body.jb .dome .logo.sm{width:96px}
+body.jb .chrome{font-family:var(--cond);font-weight:800;letter-spacing:.3em;text-transform:uppercase;font-size:.8rem;
+  background:linear-gradient(180deg,#fff,#c9c3dd 50%,#8d86a8 52%,#e9e5f5);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* the "now playing" marquee */
+body.jb .marquee{align-self:center;border:2px solid var(--pink);border-radius:999px;padding:5px 16px;font-family:var(--cond);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;
+  color:#fff;background:rgba(255,46,147,.12);box-shadow:0 0 14px rgba(255,46,147,.45);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.jb .marquee.paused{border-color:var(--warn);box-shadow:none}
+/* title strips: the classic jukebox selection cards */
+body.jb .list{display:flex;flex-direction:column;gap:9px}
+body.jb .list li button{background:#fff7e6;color:#1d1230;border:0;border-radius:6px;padding:9px 12px 9px 64px;position:relative;
+  border-top:5px solid var(--pink);border-bottom:5px solid var(--cyan);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+body.jb .list li button .t{color:#1d1230;font-family:var(--cond);font-size:1.15rem;text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+body.jb .list li button .a{color:#5d4a7d;font-size:.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+body.jb .list li button:hover .t{color:#b0005a}
+body.jb .list li button .sel{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:46px;padding:5px 0;border-radius:6px;background:#1d1230;color:#ffd84d;
+  font-family:var(--display);font-size:1.05rem;text-align:center;letter-spacing:.02em}
+body.jb .list li button.taken{opacity:.5}
+body.jb .list .letter{border:0;color:var(--cyan);text-shadow:0 0 10px rgba(34,227,255,.6);padding:10px 2px 0}
+body.jb .list .empty,body.jb .list li.muted{background:none;color:var(--muted)}
+body.jb .search{background:#170c2d;margin:0 -8px;padding:10px 8px;border-radius:14px}
+body.jb .btn{border-radius:14px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.25),0 0 18px rgba(255,46,147,.4)}
+body.jb .btn.ghost{box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+body.jb .field input{background:#0c0619}
+/* speaker grille at the bottom */
+body.jb .grille{margin:6px -36px 0;height:120px;position:relative;display:flex;align-items:center;justify-content:center;
+  background:repeating-linear-gradient(0deg,#0b0616 0 5px,#2b1850 5px 8px);border-top:4px solid;border-image:linear-gradient(90deg,#22e3ff,#b04bff,#ff2e93) 1}
+body.jb .grille span{background:linear-gradient(180deg,#fff,#c9c3dd 50%,#8d86a8 52%,#e9e5f5);color:#1d1230;font-family:var(--display);text-transform:uppercase;letter-spacing:.12em;
+  font-size:.95rem;padding:6px 16px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+body.jb .foot{padding-top:0}
+/* the record on the "sent" page */
+.record{width:min(210px,56vw);aspect-ratio:1;border-radius:50%;margin:4px auto;position:relative;animation:sp 2.4s linear infinite;
+  background:radial-gradient(circle,#1d1230 0 5%,#ffd84d 5.5% 15%,#ff2e93 15.5% 31%,#111 31.5%),repeating-radial-gradient(circle,#161616 0 3px,#262626 3px 4px);
+  background-blend-mode:normal;box-shadow:0 0 0 3px #2b1850,0 0 30px rgba(34,227,255,.35)}
+.record::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 20deg,transparent 0 20%,rgba(255,255,255,.12) 25%,transparent 30% 70%,rgba(255,255,255,.1) 75%,transparent 80%)}
+@media (prefers-reduced-motion:reduce){body.jb .wrap::before,body.jb .wrap::after,.record{animation:none}}
+@media (max-width:380px){body.jb .wrap{padding:22px 24px 0}body.jb .grille{margin:6px -30px 0}}
 </style>
 </head>
 <body>
@@ -163,34 +215,37 @@ async function refresh(){
   const code = S.view==="band" ? S.hostCode : S.code;
   if(!code || !["ticket","songs","band"].includes(S.view)) return;
   try{ S.line = await api("line?code="+code); S.stale=false }catch(e){ S.stale=true }
-  if(S.view==="ticket"||S.view==="band") render(true);
+  if(S.view==="band") render(true);
   else if(S.view==="songs" && !document.querySelector(".sheet")) drawList();
 }
 const views = {};
-function go(v){ S.view=v; render(); }
+const GUEST=["start","songs","ticket"];
+function go(v){ S.view=v; document.body.classList.toggle("jb",GUEST.includes(v)); render(); }
 function render(keepScroll){
   const y=window.scrollY, active=document.activeElement&&document.activeElement.id;
   if(keepScroll && document.querySelector(".sheet")) return; // don't wipe an open form
+  document.body.classList.toggle("jb",GUEST.includes(S.view));
   $("#app").innerHTML = views[S.view].html(); views[S.view].bind && views[S.view].bind();
   if(keepScroll){ window.scrollTo(0,y); if(active&&$("#"+active)) $("#"+active).focus(); }
 }
 const logo = (sm) => `<img class="logo${sm?" sm":""}" src="/trl-logo.jpg" alt="Total Request Live">`;
 const eventName = () => S.line ? S.line.event.name : "Your event";
 const offSet = () => new Set(S.line ? S.line.off : []);
+const grille = () => `<div class="grille" aria-hidden="true"><span>Total Request Live</span></div>`;
 const bandFoot = () => `<div class="foot"><button class="linkbtn" id="hostlink">Band login</button></div>`;
 const bindBandFoot = () => { const h=$("#hostlink"); if(h) h.onclick=()=>{ if(S.token) openBandEvents(); else go("pin") } };
 
 // ---------------- guests ----------------
 views.start = {
   html(){
-    return `${logo()}<span class="eyebrow" style="text-align:center">Time Machine Entertainment</span>
+    return `<div class="dome">${logo()}<span class="chrome">Time Machine Entertainment</span></div>
     ${S.err?`<p class="status bad">${esc(S.err)}</p>`:""}
     <h1 style="text-align:center">You pick it, <span>we play it</span></h1>
     <p class="muted" style="text-align:center">Scan the QR code at your event, or type the event code the band gave you.</p>
     <form id="cf" style="display:flex;flex-direction:column;gap:12px">
       <div class="field"><label for="cd">Event code</label><input id="cd" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. K7RQ2" style="text-transform:uppercase;letter-spacing:.15em;font-weight:700"></div>
       <button class="btn" id="cgo">Find my event</button><p class="muted" id="cerr" role="alert"></p></form>
-    ${bandFoot()}`;
+    ${bandFoot()}${grille()}`;
   },
   bind(){
     bindBandFoot();
@@ -203,9 +258,8 @@ async function enterEvent(code, errEl, btn){
     const line = await api("line?code="+code);
     S.code=code; S.line=line; S.err="";
     try{ history.replaceState(null,"","/trl?e="+code) }catch(e){}
-    const m=mine(), me=m&&line.entries.find(x=>x.id===m.id&&x.status==="waiting");
-    if(line.event.status==="closed" && !me){ S.err="Requests for "+line.event.name+" are closed. Thanks for rocking with us!"; S.code=null; go("start"); return }
-    go(me ? "ticket" : "songs"); poll(6000);
+    if(line.event.status==="closed"){ S.err="Requests for "+line.event.name+" are closed. Thanks for rocking with us!"; S.code=null; go("start"); return }
+    go("songs"); poll(6000);
   }catch(e){
     if(errEl){ errEl.textContent=e.error||"Couldn't find that event."; if(btn) btn.disabled=false }
     else { S.err=e.error||"Couldn't find that event."; go("start") }
@@ -216,22 +270,18 @@ const queued = () => new Set((S.line?S.line.entries:[]).filter(x=>x.status==="wa
 
 views.songs = {
   html(){
-    const me=myEntry(), paused=S.line&&S.line.event.status==="paused";
-    return `<div class="head">${logo(true)}<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
-      <span class="pill${paused?" paused":""}">${esc(eventName())}</span>
-      ${me&&me.status==="waiting"?`<button class="linkbtn" id="myreq" style="text-align:left">My request: ${esc(me.song)} →</button>`:""}</div></div>
-    <h2>Request a <span class="grad">song</span></h2>
-    ${paused?`<p class="status bad">The band has paused requests for a bit. You can look through the songs, and requests will open back up soon.</p>`:`<p class="muted">Tap a song and the band will add it to the set. One request at a time per phone.</p>`}
+    const paused=S.line&&S.line.event.status==="paused";
+    return `<div class="dome">${logo(true)}<span class="chrome">Total Request Live</span></div>
+    <span class="marquee${paused?" paused":""}">${esc(eventName())}</span>
+    <h2 style="text-align:center">Pick a <span class="grad">song</span></h2>
+    ${paused?`<p class="status bad">The band has paused requests for a bit. You can look through the songs, and requests will open back up soon.</p>`:`<p class="muted" style="text-align:center">Tap a song and we'll send it to the band. One request at a time per phone.</p>`}
     <div class="search"><input id="q" type="search" placeholder="Search songs or artists" autocomplete="off" value="${esc(S.q)}" aria-label="Search songs or artists">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div class="seg" role="group" aria-label="Sort"><button data-by="song" aria-pressed="${S.by==="song"}">By song</button><button data-by="artist" aria-pressed="${S.by==="artist"}">By artist</button></div>
     <span class="count" id="count"></span></div></div>
-    <ul class="list" id="list"></ul>
-    <button class="linkbtn" id="seeq" style="align-self:center">See the request queue</button>`;
+    <ul class="list" id="list"></ul>${grille()}`;
   },
   bind(){
-    const mr=$("#myreq"); if(mr) mr.onclick=()=>go("ticket");
-    $("#seeq").onclick=()=>go("ticket");
     const inp=$("#q"); inp.oninput=()=>{S.q=inp.value;drawList()};
     $$(".seg button").forEach(b=>b.onclick=()=>{S.by=b.dataset.by;render()});
     drawList();
@@ -245,12 +295,12 @@ function drawList(){
   const k=S.by==="song"?"ks":"ka", k2=S.by==="song"?"ka":"ks";
   rows.sort((a,b)=>a[k].localeCompare(b[k])||a[k2].localeCompare(b[k2]));
   $("#count").textContent=rows.length+" songs";
-  let html="",last="";
+  let html="",last="",n=0;
   rows.slice(0,400).forEach(r=>{
     const L=/[a-z]/.test(r[k][0]||"")?r[k][0].toUpperCase():"#";
-    if(!S.q && L!==last){html+=`<li class="letter" aria-hidden="true">${L}</li>`;last=L}
+    if(L!==last){ if(!S.q) html+=`<li class="letter" aria-hidden="true">${L}</li>`; last=L; n=0 } n++;
     const main=S.by==="song"?r.t:r.a, sub=S.by==="song"?r.a:r.t, taken=inQ.has(r.key);
-    html+=`<li><button data-i="${r.i}" class="${taken?"taken":""}"><span class="t">${esc(main)}${taken?'<span class="tag">In the queue</span>':""}</span><span class="a">${esc(sub)}</span></button></li>`;
+    html+=`<li><button data-i="${r.i}" class="${taken?"taken":""}"><span class="sel" aria-hidden="true">${L==="#"?"#":L}${n}</span><span class="t">${esc(main)}${taken?'<span class="tag">Already requested</span>':""}</span><span class="a">${esc(sub)}</span></button></li>`;
   });
   if(rows.length>400) html+=`<li class="muted" style="padding:14px 2px">Showing 400 of ${rows.length}. Search to narrow it down.</li>`;
   if(!rows.length) html=`<li class="empty">No match for “${esc(S.q)}”. Try just the artist or one word from the title.</li>`;
@@ -262,7 +312,7 @@ function openRequest(r){
   const el=document.createElement("div"); el.className="sheet";
   el.innerHTML=`<form id="f"><span class="eyebrow">Request this song</span>
     <div><div class="t" style="font-size:1.25rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
-    ${busy?`<p class="status bad">You already have ${esc(me.song)} in the queue. Once the band plays it, you can request another.</p>`:""}
+    ${busy?`<p class="status bad">You've already sent ${esc(me.song)} to the band. You can request another song once the band gets to it.</p>`:""}
     ${paused?`<p class="status bad">Requests are paused for a bit. Try again in a few minutes.</p>`:""}
     <div class="field"><label for="nm">Your name (optional, for a shout-out)</label><input id="nm" maxlength="30" value="${esc(store.get("trl-name")||"")}" autocomplete="given-name"></div>
     <div class="row"><button type="button" class="btn ghost" id="cx">Back</button><button class="btn" id="go" ${busy||paused?"disabled":""}>Send request</button></div>
@@ -275,7 +325,7 @@ function openRequest(r){
     $("#go").disabled=true; $("#go").textContent="Sending…";
     try{
       const res=await api("request",{body:{code:S.code,name,song:r.t,artist:r.a,device}});
-      store.set("trl-name",name); store.set(mineKey(S.code),{id:res.id}); S.line=res;
+      store.set("trl-name",name); store.set(mineKey(S.code),{id:res.id}); S.line=res; S.sent={song:r.t,artist:r.a,name};
       close(); go("ticket"); window.scrollTo(0,0);
     }catch(err){
       if(err.id) store.set(mineKey(S.code),{id:err.id});
@@ -284,35 +334,20 @@ function openRequest(r){
   };
 }
 
+// After a request: a simple confirmation. Guests don't see the queue or when their song is coming up.
 views.ticket = {
   html(){
-    const me=myEntry(), L=S.line, nm=esc(eventName());
-    const act=L?L.entries.filter(x=>x.status==="waiting"):[], ix=me?act.findIndex(x=>x.id===me.id):-1;
-    let big,line;
-    if(!L){big="…";line="Loading the queue"}
-    else if(!me){big="♪";line="Pick a song and the band will play it."}
-    else if(me.status==="played"){big="★";line="The band played your song! Request another any time."}
-    else if(me.status==="cancelled"){big="–";line="You cancelled your request. Pick another song any time."}
-    else if(me.status==="skipped"){big="–";line="The band couldn't fit that one in. Try another song!"}
-    else if(ix===0){big="NEXT";line="Your song is up next. Get on the dance floor!"}
-    else {big="#"+(ix+1);line=`${ix} request${ix===1?"":"s"} ahead of yours`}
-    const waiting=me&&me.status==="waiting", open=L&&L.event.status!=="closed";
-    const upNext=act.slice(0,10);
-    return `<div class="head">${logo(true)}<span class="eyebrow">${nm}</span></div>
-      ${me?`<div class="ticket"><span class="eyebrow">Your request</span>
-      <div class="num grad">${big}</div><p>${line}</p>
-      <p class="song">${esc(me.song)}</p><p class="a">${esc(me.artist)}${me.name?` · for ${esc(me.name)}`:""}</p></div>`:""}
-      ${S.stale?`<p class="note">Can't reach the queue right now. Your request is saved; this page will catch up.</p>`:me?`<p class="muted" style="text-align:center">This page updates on its own. Keep it open.</p>`:""}
-      ${waiting?`<button class="btn ghost" id="more">Browse the songs</button>`:open?`<button class="btn" id="more">${me?"Request another song":"Request a song"}</button>`:""}
-      <h3>Up next${act.length>10?` (${act.length} in the queue)`:""}</h3>
-      ${upNext.length?`<ol class="q">${upNext.map((r,i)=>`<li class="${i===0?"now":""}${me&&r.id===me.id?" mine":""}"><span class="pos">${i+1}</span><span class="who">${esc(r.song)}${i===0?'<span class="tag now">Next</span>':""}${me&&r.id===me.id?'<span class="tag">Yours</span>':""}</span><span class="what">${[esc(r.artist), r.name?`requested by ${esc(r.name)}`:""].filter(Boolean).join(" · ")||"&nbsp;"}</span></li>`).join("")}</ol>`:`<div class="empty">The queue is empty. Be the first to request a song!</div>`}
-      ${waiting?`<div class="foot"><button class="linkbtn" id="cancel">Cancel my request</button></div>`:""}`;
+    const me=S.sent, nm=esc(eventName()), open=S.line&&S.line.event.status!=="closed";
+    return `<div class="dome">${logo(true)}<span class="chrome">Total Request Live</span></div>
+      <span class="marquee">${nm}</span>
+      <div class="ticket" style="padding:28px 22px;background:transparent;border:0"><span class="eyebrow">Request sent</span>
+      <div class="record" aria-hidden="true"></div>
+      <div class="num grad" style="font-size:clamp(2.4rem,11vw,3.4rem)">Sent to the band!</div>
+      ${me?`<p class="song">${esc(me.song)}</p><p class="a">${esc(me.artist)}${me.name?` · for ${esc(me.name)}`:""}</p>`:""}
+      <p class="muted">Your song has been requested. Keep your ears open and enjoy the show!</p></div>
+      ${open?`<button class="btn" id="more">Back to the songs</button>`:""}${grille()}`;
   },
-  bind(){
-    const mo=$("#more"); if(mo) mo.onclick=()=>go("songs");
-    const me=myEntry(), cn=$("#cancel");
-    if(cn) cn.onclick=async()=>{ cn.disabled=true; try{ S.line=await api("cancel",{body:{code:S.code,id:me.id,device}}); render() }catch(e){ cn.disabled=false } };
-  }
+  bind(){ const mo=$("#more"); if(mo) mo.onclick=()=>go("songs"); }
 };
 
 // ---------------- band ----------------

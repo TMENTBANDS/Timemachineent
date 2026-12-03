@@ -93,9 +93,9 @@ export default async (req) => {
       const out = await update(linePath(code), { entries: [] }, (d) => {
         if (d.entries.length >= MAX_PER_EVENT) return { __error: "The request list is full. Come see the band.", status: 409 };
         const mine = d.entries.find((x) => x.device === device && x.status === "waiting");
-        if (mine) return { __error: "You already have " + mine.song + " in the queue. Once the band plays it, you can request another.", status: 409, id: mine.id };
+        if (mine) return { __error: "You've already sent " + mine.song + " to the band. You can request another song once the band gets to it.", status: 409, id: mine.id };
         const dup = d.entries.find((x) => x.status === "waiting" && keyOf(x.artist, x.song) === keyOf(artist, song));
-        if (dup) return { __error: song + " is already in the queue. Good taste! Pick another song.", status: 409 };
+        if (dup) return { __error: song + " has already been requested. Good taste! Pick another song.", status: 409 };
         const e = { id: crypto.randomUUID().slice(0, 12), name, song, artist, device, status: "waiting", pos: Date.now(), at: new Date().toISOString() };
         d.entries.push(e);
         return { ok: true, id: e.id };
