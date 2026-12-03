@@ -15,3 +15,8 @@
   for = "/corporate"
   [headers.values]
     Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/trl"
+  [headers.values]
+    Cache-Control = "no-cache"
