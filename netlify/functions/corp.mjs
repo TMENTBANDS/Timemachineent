@@ -192,6 +192,8 @@ export default async (req) => {
           d.entries.push({ id: crypto.randomUUID().slice(0, 12), name, song, artist, vip: true, status: "waiting", set: n, pos: posAt(d, n, k), at, by: me.name });
           return { ok: true };
         }
+        // Clear every sign-up for this event and start over at Set 1. The event, its code and QR code stay the same.
+        if (body.action === "clear") { d.entries = []; d.currentSet = 1; return { ok: true }; }
         if (body.action === "endset") {
           const inCur = waitingIn(d, cur);
           for (const e of inCur) {

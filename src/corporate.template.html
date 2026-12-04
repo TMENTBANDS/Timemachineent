@@ -513,7 +513,8 @@ views.host = {
     ${S.actionErr?`<p class="status bad">${esc(S.actionErr)}</p>`:""}
     ${offered.length?`<h3>Waiting on their answer</h3><ol class="q">${offered.map(r=>`<li><span class="pos">?</span><span class="who">${esc(r.name)}<span class="tag extra">From Set ${r.set}</span></span><span class="what">${esc(r.song)} · ${esc(r.artist)}</span><div class="acts"><button class="btn small" data-a="move" data-id="${r.id}">Move to next set</button><button class="btn small ghost" data-a="drop" data-id="${r.id}">Remove</button></div></li>`).join("")}</ol>`:""}
     ${sets.map(setBlock).join("")}
-    ${past.length?`<details class="past"><summary><h3>Already up (${past.length})</h3></summary><ol class="q done">${past.map(r=>`<li><span class="pos">·</span><span class="who">${esc(r.name)}<span class="tag ${r.status==="done"?"done":"skip"}">${pastLabel(r)}</span></span><span class="what">${esc(r.song)}${r.artist?` · ${esc(r.artist)}`:""} <span class="a">· Set ${r.set}${r.vip?" · VIP":""}${r.by?` · ${esc(r.by)} ${fmtTime(r.doneAt)}`:""}</span></span><div class="acts"><button class="btn small ghost" data-a="back" data-id="${r.id}">Put back in line</button></div></li>`).join("")}</ol></details>`:""}`;
+    ${past.length?`<details class="past"><summary><h3>Already up (${past.length})</h3></summary><ol class="q done">${past.map(r=>`<li><span class="pos">·</span><span class="who">${esc(r.name)}<span class="tag ${r.status==="done"?"done":"skip"}">${pastLabel(r)}</span></span><span class="what">${esc(r.song)}${r.artist?` · ${esc(r.artist)}`:""} <span class="a">· Set ${r.set}${r.vip?" · VIP":""}${r.by?` · ${esc(r.by)} ${fmtTime(r.doneAt)}`:""}</span></span><div class="acts"><button class="btn small ghost" data-a="back" data-id="${r.id}">Put back in line</button></div></li>`).join("")}</ol></details>`:""}
+    ${all.length?`<div class="row" id="clearbox" style="margin-top:18px">${S.confirmClear===ev.id?`<span class="muted">Clear all ${all.length} sign-up${all.length===1?"":"s"} for ${esc(ev.name)} and start over at Set 1? This can't be undone. The QR code and link stay the same.</span><button class="btn small" id="clearyes">Clear all</button><button class="btn small ghost" id="clearno">Cancel</button>`:`<button class="btn small ghost" id="clearall">Clear all sign-ups</button>`}</div>`:""}`;
   },
   bind(){
     $("#switch").onclick=openHostEvents;
@@ -528,6 +529,9 @@ views.host = {
       $("#endbox").innerHTML=`<span class="muted">End Set ${cur}?${left?` ${left} still in line will be asked to move to Set ${cur+1}.`:""}${vips?` ${vips} VIP${vips>1?"s":""} carry over to Set ${cur+1}.`:""}</span><button class="btn small" id="endyes">End set</button><button class="btn small ghost" id="endno">Cancel</button>`;
       $("#endno").onclick=()=>render(true); $("#endyes").onclick=()=>send({action:"endset"},$("#endyes"));
     };
+    const ca=$("#clearall"); if(ca) ca.onclick=()=>{ S.confirmClear=S.hostCode; render(true) };
+    const cn=$("#clearno"); if(cn) cn.onclick=()=>{ S.confirmClear=null; render(true) };
+    const cy=$("#clearyes"); if(cy) cy.onclick=()=>{ S.confirmClear=null; send({action:"clear"},cy) };
   }
 };
 function openVip(send){
