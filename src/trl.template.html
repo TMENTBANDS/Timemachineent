@@ -332,7 +332,7 @@ views.songs = {
 };
 function drawList(){
   if(!$("#list")) return;
-  const off=offSet(), inQ=queued();
+  const off=offSet();
   const terms=norm(S.q).split(/\s+/).filter(Boolean);
   const k=S.by==="song"?"ks":"ka", k2=S.by==="song"?"ka":"ks";
   const first=r=>/[a-z]/.test(r[k][0]||"")?r[k][0].toUpperCase():"#";
@@ -349,13 +349,13 @@ function drawList(){
   rows.slice(0,400).forEach(r=>{
     const L=/[a-z]/.test(r[k][0]||"")?r[k][0].toUpperCase():"#";
     if(L!==last){ if(!S.q) html+=`<li class="letter" aria-hidden="true"><span>${L}</span></li>`; last=L; n=0 } n++;
-    const main=S.by==="song"?r.t:r.a, sub=S.by==="song"?r.a:r.t, taken=inQ.has(r.key);
-    html+=`<li><button data-i="${r.i}" class="${taken?"taken":""}"><span class="pil" aria-hidden="true"></span><span class="lbl"><span class="sel" aria-hidden="true">${L}${n}</span><span class="t">${esc(main)}</span><span class="a">${esc(sub)}${taken?'<span class="tag">Already requested</span>':""}</span></span><span class="pil r" aria-hidden="true"></span></button></li>`;
+    const main=S.by==="song"?r.t:r.a, sub=S.by==="song"?r.a:r.t;
+    html+=`<li><button data-i="${r.i}"><span class="pil" aria-hidden="true"></span><span class="lbl"><span class="sel" aria-hidden="true">${L}${n}</span><span class="t">${esc(main)}</span><span class="a">${esc(sub)}</span></span><span class="pil r" aria-hidden="true"></span></button></li>`;
   });
   if(rows.length>400) html+=`<li class="muted" style="padding:14px 2px">Showing 400 of ${rows.length}. Search to narrow it down.</li>`;
   if(!rows.length) html=`<li class="empty">No match for “${esc(S.q)}”. Try just the artist or one word from the title.</li>`;
   $("#list").innerHTML=html;
-  $("#list").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{ if(!b.classList.contains("taken")) openRequest(LIB[+b.dataset.i]) });
+  $("#list").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>openRequest(LIB[+b.dataset.i]));
 }
 function openRequest(r){
   const paused=S.line&&S.line.event.status==="paused";
