@@ -138,18 +138,46 @@ body.jb .chrome{font-family:var(--cond);font-weight:800;letter-spacing:.3em;text
 body.jb .marquee{align-self:center;border:2px solid var(--pink);border-radius:999px;padding:5px 16px;font-family:var(--cond);font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.85rem;
   color:#fff;background:rgba(255,46,147,.12);box-shadow:0 0 14px rgba(255,46,147,.45);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.jb .marquee.paused{border-color:var(--warn);box-shadow:none}
-/* title strips: the classic jukebox selection cards */
-body.jb .list{display:flex;flex-direction:column;gap:9px}
-body.jb .list li button{background:#fff7e6;color:#1d1230;border:0;border-radius:6px;padding:9px 12px 9px 64px;position:relative;
-  border-top:5px solid var(--pink);border-bottom:5px solid var(--cyan);box-shadow:0 2px 0 rgba(0,0,0,.4)}
-body.jb .list li button .t{color:#1d1230;font-family:var(--cond);font-size:1.15rem;text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
-body.jb .list li button .a{color:#5d4a7d;font-size:.85rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em}
-body.jb .list li button:hover .t{color:#b0005a}
-body.jb .list li button .sel{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:46px;padding:5px 0;border-radius:6px;background:#1d1230;color:#ffd84d;
-  font-family:var(--display);font-size:1.05rem;text-align:center;letter-spacing:.02em}
-body.jb .list li button.taken{opacity:.5}
-body.jb .list .letter{border:0;color:var(--cyan);text-shadow:0 0 10px rgba(34,227,255,.6);padding:10px 2px 0}
-body.jb .list .empty,body.jb .list li.muted{background:none;color:var(--muted)}
+/* selector panel: glowing title strips between chrome pillars, like a classic jukebox */
+body.jb .mech{position:relative;height:74px;margin:0 -6px -10px;border-radius:60px 60px 0 0;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 100%,rgba(255,46,147,.55),transparent 70%),#1a0d33}
+body.jb .mech .stack{position:absolute;left:6%;bottom:8px;width:42%;height:44px;border-radius:50%/40%;
+  background:repeating-linear-gradient(180deg,#e9e5f5 0 2px,#5b4a85 2px 3px,#1a0d33 3px 6px);box-shadow:0 0 14px rgba(34,227,255,.35)}
+body.jb .mech .platter{position:absolute;left:44%;bottom:6px;width:38%;height:30px;border-radius:50%;
+  background:radial-gradient(ellipse,#ffd84d 0 9%,#ff2e93 10% 26%,#111 27%);box-shadow:0 0 18px rgba(255,46,147,.6)}
+body.jb .mech .arm{position:absolute;right:7%;bottom:16px;width:34%;height:7px;border-radius:4px;transform:rotate(-24deg);transform-origin:right center;
+  background:linear-gradient(180deg,#fff,#b9b2d0 50%,#6f6890 55%,#e9e5f5)}
+body.jb .mech .arm::before{content:"";position:absolute;right:-8px;top:-8px;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#9a93b8 60%,#4b4468)}
+body.jb .panel{margin:0 -14px;padding:10px 0;border-radius:10px;background:#0d0619;
+  border:4px solid #b9b2d0;border-color:#efeaff #6f6890 #4b4468 #cfc8e6;box-shadow:0 0 0 2px #2b1850,0 0 28px rgba(255,46,147,.45),inset 0 0 20px rgba(0,0,0,.8)}
+body.jb .list{display:flex;flex-direction:column;gap:0}
+body.jb .list li button{display:grid;grid-template-columns:24px 1fr 24px;align-items:stretch;padding:0;border:0;background:none;width:100%;text-align:left}
+body.jb .list .pil{background:linear-gradient(90deg,#4b4468,#efeaff 35%,#b9b2d0 55%,#5b4a85);display:flex;align-items:center;justify-content:center}
+body.jb .list .pil::before{content:"";width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff9acb,#ff2e93 45%,#6a0636);box-shadow:0 1px 2px rgba(0,0,0,.7)}
+body.jb .list .pil.r::before{background:radial-gradient(circle at 35% 30%,#b9f6ff,#22e3ff 45%,#065a6a)}
+body.jb .list .lbl{position:relative;display:block;margin:3px 6px;padding:7px 10px 7px 50px;border-radius:3px;
+  background:linear-gradient(90deg,#ff8ac6,#ffd8ee 22%,#fff3fa 50%,#e2d2ff 78%,#9eeeff);
+  box-shadow:0 0 10px rgba(255,46,147,.55),0 0 18px rgba(176,75,255,.25),inset 0 0 8px rgba(255,255,255,.8);border-top:2px solid rgba(255,255,255,.7);border-bottom:2px solid rgba(120,30,90,.35)}
+body.jb .list .lbl .t{display:block;color:#1d1230;font-family:var(--cond);font-size:1.1rem;text-transform:uppercase;letter-spacing:.03em;line-height:1.1}
+body.jb .list .lbl .a{display:block;color:#5d2a6d;font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+body.jb .list .lbl .sel{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:38px;padding:4px 0;border-radius:4px;background:#1d1230;color:#ffd84d;
+  font-family:var(--display);font-size:.95rem;text-align:center}
+body.jb .list li button:hover .lbl,body.jb .list li button:focus-visible .lbl{box-shadow:0 0 16px rgba(34,227,255,.9),inset 0 0 8px rgba(255,255,255,.8)}
+body.jb .list li button.taken .lbl{filter:saturate(.3) brightness(.7);box-shadow:none}
+body.jb .list li button.taken .tag{background:#1d1230;color:#ffd84d}
+body.jb .list .letter{display:grid;grid-template-columns:24px 1fr 24px;padding:0;border:0}
+body.jb .list .letter::before,body.jb .list .letter::after{content:"";background:linear-gradient(90deg,#4b4468,#efeaff 35%,#b9b2d0 55%,#5b4a85)}
+body.jb .list .letter span{margin:8px 6px 4px;font-family:var(--display);font-size:1.1rem;color:var(--cyan);text-shadow:0 0 10px rgba(34,227,255,.7);
+  border-bottom:2px solid #2b1850;padding:0 4px 2px}
+body.jb .list .empty,body.jb .list li.muted{background:none;color:var(--muted);margin:10px;border-color:#2b1850}
+/* nameplate under the panel */
+body.jb .plate{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:0 -14px;padding:12px 8px;border-radius:8px;
+  background:repeating-linear-gradient(90deg,#1a0d33 0 10px,#2b1850 10px 12px)}
+body.jb .plate .tubes{height:48px;background:repeating-linear-gradient(90deg,transparent 0 6px,#ff2e93 6px 12px,transparent 12px 18px,#22e3ff 18px 24px);
+  filter:drop-shadow(0 0 6px rgba(255,46,147,.8));border-radius:3px}
+body.jb .plate .name{background:linear-gradient(180deg,#fff,#d9d3ec 50%,#9d96bb 52%,#efeaff);color:#b0005a;font-family:var(--display);text-transform:uppercase;letter-spacing:.06em;
+  font-size:1.05rem;padding:8px 14px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.6);text-align:center;line-height:1}
+body.jb .plate .name small{display:block;font-family:var(--cond);font-size:.62rem;letter-spacing:.24em;color:#1d1230;margin-top:3px}
 body.jb .search{background:#170c2d;margin:0 -8px;padding:10px 8px;border-radius:14px}
 body.jb .btn{border-radius:14px;box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 0 rgba(0,0,0,.25),0 0 18px rgba(255,46,147,.4)}
 body.jb .btn.ghost{box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
@@ -231,7 +259,7 @@ function render(keepScroll){
 const logo = (sm) => `<img class="logo${sm?" sm":""}" src="/trl-logo.jpg" alt="Total Request Live">`;
 const eventName = () => S.line ? S.line.event.name : "Your event";
 const offSet = () => new Set(S.line ? S.line.off : []);
-const grille = () => `<div class="grille" aria-hidden="true"><span>Total Request Live</span></div>`;
+const grille = (plain) => `<div class="grille" aria-hidden="true">${plain?"":"<span>Total Request Live</span>"}</div>`;
 const bandFoot = () => `<div class="foot"><button class="linkbtn" id="hostlink">Band login</button></div>`;
 const bindBandFoot = () => { const h=$("#hostlink"); if(h) h.onclick=()=>{ if(S.token) openBandEvents(); else go("pin") } };
 
@@ -279,7 +307,9 @@ views.songs = {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div class="seg" role="group" aria-label="Sort"><button data-by="song" aria-pressed="${S.by==="song"}">By song</button><button data-by="artist" aria-pressed="${S.by==="artist"}">By artist</button></div>
     <span class="count" id="count"></span></div></div>
-    <ul class="list" id="list"></ul>${grille()}`;
+    <div class="mech" aria-hidden="true"><span class="stack"></span><span class="platter"></span><span class="arm"></span></div>
+    <div class="panel"><ul class="list" id="list"></ul></div>
+    <div class="plate" aria-hidden="true"><span class="tubes"></span><span class="name">Total Request Live<small>Make your selection</small></span><span class="tubes"></span></div>${grille(true)}`;
   },
   bind(){
     const inp=$("#q"); inp.oninput=()=>{S.q=inp.value;drawList()};
@@ -298,9 +328,9 @@ function drawList(){
   let html="",last="",n=0;
   rows.slice(0,400).forEach(r=>{
     const L=/[a-z]/.test(r[k][0]||"")?r[k][0].toUpperCase():"#";
-    if(L!==last){ if(!S.q) html+=`<li class="letter" aria-hidden="true">${L}</li>`; last=L; n=0 } n++;
+    if(L!==last){ if(!S.q) html+=`<li class="letter" aria-hidden="true"><span>${L}</span></li>`; last=L; n=0 } n++;
     const main=S.by==="song"?r.t:r.a, sub=S.by==="song"?r.a:r.t, taken=inQ.has(r.key);
-    html+=`<li><button data-i="${r.i}" class="${taken?"taken":""}"><span class="sel" aria-hidden="true">${L==="#"?"#":L}${n}</span><span class="t">${esc(main)}${taken?'<span class="tag">Already requested</span>':""}</span><span class="a">${esc(sub)}</span></button></li>`;
+    html+=`<li><button data-i="${r.i}" class="${taken?"taken":""}"><span class="pil" aria-hidden="true"></span><span class="lbl"><span class="sel" aria-hidden="true">${L}${n}</span><span class="t">${esc(main)}</span><span class="a">${esc(sub)}${taken?'<span class="tag">Already requested</span>':""}</span></span><span class="pil r" aria-hidden="true"></span></button></li>`;
   });
   if(rows.length>400) html+=`<li class="muted" style="padding:14px 2px">Showing 400 of ${rows.length}. Search to narrow it down.</li>`;
   if(!rows.length) html=`<li class="empty">No match for “${esc(S.q)}”. Try just the artist or one word from the title.</li>`;
