@@ -311,7 +311,7 @@ views.songs = {
     return `<div class="dome">${logo(true)}<span class="chrome">Total Request Live</span></div>
     <span class="marquee${paused?" paused":""}">${esc(eventName())}</span>
     <h2 style="text-align:center">Pick a <span class="grad">song</span></h2>
-    ${paused?`<p class="status bad">The band has paused requests for a bit. You can look through the songs, and requests will open back up soon.</p>`:`<p class="muted" style="text-align:center">Tap a song and we'll send it to the band. One request at a time per phone.</p>`}
+    ${paused?`<p class="status bad">The band has paused requests for a bit. You can look through the songs, and requests will open back up soon.</p>`:`<p class="muted" style="text-align:center">Tap a song and we'll send it to the band.</p>`}
     <div class="search"><input id="q" type="search" placeholder="Search songs or artists" autocomplete="off" value="${esc(S.q)}" aria-label="Search songs or artists">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div class="seg" role="group" aria-label="Sort"><button data-by="song" aria-pressed="${S.by==="song"}">By song</button><button data-by="artist" aria-pressed="${S.by==="artist"}">By artist</button></div>
@@ -358,14 +358,13 @@ function drawList(){
   $("#list").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>{ if(!b.classList.contains("taken")) openRequest(LIB[+b.dataset.i]) });
 }
 function openRequest(r){
-  const me=myEntry(), busy=me&&me.status==="waiting", paused=S.line&&S.line.event.status==="paused";
+  const paused=S.line&&S.line.event.status==="paused";
   const el=document.createElement("div"); el.className="sheet";
   el.innerHTML=`<form id="f"><span class="eyebrow">Request this song</span>
     <div><div class="t" style="font-size:1.25rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
-    ${busy?`<p class="status bad">You've already sent ${esc(me.song)} to the band. You can request another song once the band gets to it.</p>`:""}
     ${paused?`<p class="status bad">Requests are paused for a bit. Try again in a few minutes.</p>`:""}
     <div class="field"><label for="nm">Your name (optional, for a shout-out)</label><input id="nm" maxlength="30" value="${esc(store.get("trl-name")||"")}" autocomplete="given-name"></div>
-    <div class="row"><button type="button" class="btn ghost" id="cx">Back</button><button class="btn" id="go" ${busy||paused?"disabled":""}>Send request</button></div>
+    <div class="row"><button type="button" class="btn ghost" id="cx">Back</button><button class="btn" id="go" ${paused?"disabled":""}>Send request</button></div>
     <p class="muted" id="err" role="alert" style="font-size:.95rem"></p></form>`;
   document.body.appendChild(el);
   const close=()=>el.remove();
@@ -395,7 +394,7 @@ views.ticket = {
       <div class="num grad" style="font-size:clamp(2.4rem,11vw,3.4rem)">Sent to the band!</div>
       ${me?`<p class="song">${esc(me.song)}</p><p class="a">${esc(me.artist)}${me.name?` · for ${esc(me.name)}`:""}</p>`:""}
       <p class="muted">Your song has been requested. Keep your ears open and enjoy the show!</p></div>
-      ${open?`<button class="btn" id="more">Back to the songs</button>`:""}${grille()}`;
+      ${open?`<button class="btn" id="more">Request another song</button>`:""}${grille()}`;
   },
   bind(){ const mo=$("#more"); if(mo) mo.onclick=()=>go("songs"); }
 };
