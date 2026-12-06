@@ -170,6 +170,15 @@ body.jb .list .letter::before,body.jb .list .letter::after{content:"";background
 body.jb .list .letter span{margin:8px 6px 4px;font-family:var(--display);font-size:1.1rem;color:var(--cyan);text-shadow:0 0 10px rgba(34,227,255,.7);
   border-bottom:2px solid #2b1850;padding:0 4px 2px}
 body.jb .list .empty,body.jb .list li.muted{background:none;color:var(--muted);margin:10px;border-color:#2b1850}
+/* A-Z selector keys */
+body.jb .keys{margin:0 -14px;padding:12px 10px 14px;border-radius:12px;background:linear-gradient(180deg,#2b1850,#140a28);border:2px solid #4b4468;box-shadow:inset 0 2px 0 rgba(255,255,255,.08)}
+body.jb .keys .klbl{display:block;text-align:center;font-family:var(--cond);font-weight:800;letter-spacing:.2em;text-transform:uppercase;font-size:.78rem;color:var(--cyan);margin-bottom:9px}
+body.jb .keys .kgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+body.jb .keys button{aspect-ratio:1;border:0;border-radius:50%;padding:0;font-family:var(--display);font-size:1.05rem;color:#1d1230;
+  background:radial-gradient(circle at 35% 28%,#fff,#d9d3ec 45%,#8d86a8 80%);box-shadow:0 3px 0 #4b4468,0 4px 6px rgba(0,0,0,.6),inset 0 -2px 3px rgba(0,0,0,.25)}
+body.jb .keys button.all{border-radius:999px;aspect-ratio:auto;grid-column:span 2;font-family:var(--cond);font-weight:800;letter-spacing:.12em;font-size:.85rem;text-transform:uppercase}
+body.jb .keys button[aria-pressed="true"]{background:radial-gradient(circle at 35% 28%,#ffc2e0,#ff2e93 55%,#8a0a4a);color:#fff;box-shadow:0 1px 0 #4b4468,0 0 14px rgba(255,46,147,.9);transform:translateY(2px)}
+body.jb .keys button:disabled{opacity:.3;cursor:default}
 /* nameplate under the panel */
 body.jb .plate{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:0 -14px;padding:12px 8px;border-radius:8px;
   background:repeating-linear-gradient(90deg,#1a0d33 0 10px,#2b1850 10px 12px)}
@@ -307,6 +316,7 @@ views.songs = {
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
     <div class="seg" role="group" aria-label="Sort"><button data-by="song" aria-pressed="${S.by==="song"}">By song</button><button data-by="artist" aria-pressed="${S.by==="artist"}">By artist</button></div>
     <span class="count" id="count"></span></div></div>
+    <div class="keys"><span class="klbl" id="klbl"></span><div class="kgrid" role="group" aria-label="Pick a letter" id="kgrid"></div></div>
     <div class="mech" aria-hidden="true"><span class="stack"></span><span class="platter"></span><span class="arm"></span></div>
     <div class="panel"><ul class="list" id="list"></ul></div>
     <div class="plate" aria-hidden="true"><span class="tubes"></span><span class="name">Total Request Live<small>Make your selection</small></span><span class="tubes"></span></div>${grille(true)}`;
@@ -315,14 +325,24 @@ views.songs = {
     const inp=$("#q"); inp.oninput=()=>{S.q=inp.value;drawList()};
     $$(".seg button").forEach(b=>b.onclick=()=>{S.by=b.dataset.by;render()});
     drawList();
+    $("#kgrid").onclick=e=>{ const b=e.target.closest("button[data-l]"); if(!b||b.disabled) return;
+      S.letter=b.dataset.l==="all"||S.letter===b.dataset.l?null:b.dataset.l; drawList();
+      const pn=$(".mech"); if(pn&&S.letter) pn.scrollIntoView({behavior:"smooth",block:"start"}) };
   }
 };
 function drawList(){
   if(!$("#list")) return;
   const off=offSet(), inQ=queued();
   const terms=norm(S.q).split(/\s+/).filter(Boolean);
-  const rows=LIB.filter(r=>!off.has(r.key)&&terms.every(t=>r.k.includes(t)));
   const k=S.by==="song"?"ks":"ka", k2=S.by==="song"?"ka":"ks";
+  const first=r=>/[a-z]/.test(r[k][0]||"")?r[k][0].toUpperCase():"#";
+  const base=LIB.filter(r=>!off.has(r.key)&&terms.every(t=>r.k.includes(t)));
+  const have=new Set(base.map(first));
+  if(S.letter&&!have.has(S.letter)) S.letter=null;
+  const rows=S.letter?base.filter(r=>first(r)===S.letter):base;
+  $("#klbl").textContent=(S.by==="song"?"Songs":"Artists")+" that start with";
+  $("#kgrid").innerHTML="ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("").map(L=>`<button data-l="${L}" aria-pressed="${S.letter===L}" ${have.has(L)?"":"disabled"} aria-label="${L==="#"?"Numbers":L}">${L}</button>`).join("")
+    +`<button class="all" data-l="all" aria-pressed="${!S.letter}">All</button>`;
   rows.sort((a,b)=>a[k].localeCompare(b[k])||a[k2].localeCompare(b[k2]));
   $("#count").textContent=rows.length+" songs";
   let html="",last="",n=0;
