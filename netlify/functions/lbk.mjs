@@ -496,6 +496,11 @@ export default async (req) => {
     if (!me) return fail("Please log in again.", 401);
 
     // Pick a location to host. Only one host per location: another host can take over, which switches the first one out.
+    // Any logged-in host: tonight's paid skips and repeat songs at both Sidecars (the same report Shonna sees, tonight only).
+    if (route === "tonightreport" && req.method === "POST") {
+      if (!me) return fail("Please log in again.", 401);
+      return json({ report: await buildReport(nightKey()) });
+    }
     if (route === "claim" && req.method === "POST") {
       const loc = body.loc; if (!VENUES[loc]) return fail("Unknown location.");
       const out = await update(nightPath(loc), { entries: [] }, (d) => {

@@ -686,6 +686,9 @@ function vHost(){
   ${S.night?sets.map(setBlock).join(""):""}
   ${past.length?`<details class="past" id="pastbox" ${S.pastOpen||offered.length?"open":""}><summary><h3>Already sang <span class="muted" style="letter-spacing:0;text-transform:none;font-weight:600">(${past.length})</span></h3></summary>${[...new Set(past.map(r=>r.set))].map(st=>`<p class="pastset">Set ${st}</p><ol class="q done">${past.filter(r=>r.set===st).map(r=>`<li${r.status==="offered"?' style="opacity:1"':""}><span class="pos">${r.vip?"VIP":r.status==="offered"?(placeOf(r)&&!placeOf(r).singer?"B"+placeOf(r).spot:"?"):r.set}</span><span class="who">${esc(r.name)}<span class="tag ${r.status==="done"?"done":r.status==="offered"?"moved":"skip"}">${r.status==="done"?"Sang":r.status==="offered"?`Asked to move to Set ${r.offeredFor}`:r.declined?"Passed":r.left?"Left":r.payCancelled?"Cancelled":r.payExpired?"Didn't pay":r.repeatDenied?"Not paid":/^Set \d ended$/.test(r.by||"")?"Didn't get up":"Skipped"}</span>${r.vip?'<span class="tag vip">VIP</span>':""}</span><span class="what">${esc(r.song)}${r.artist?` · ${esc(r.artist)}`:""} <span class="a">· ${esc(r.by||"")} ${fmtTime(r.doneAt)}</span></span><div class="acts">${r.status==="offered"?`<button class="btn small" data-a="moveup" data-id="${r.id}">Move to Set ${r.offeredFor}</button>`:""}${r.repeat&&!r.repeatPaid?'<span class="muted" style="font-size:.85rem">Repeat song not paid</span>':`<button class="btn small ghost" data-a="back" data-id="${r.id}">Put back in line</button>`}</div></li>`).join("")}</ol>`).join("")}</details>`:""}
   ${testNote()}
+  <details class="past" id="repbox" ${S.repOpen?"open":""}><summary><h3>Tonight's paid skips &amp; repeat songs</h3></summary>
+    <div style="display:flex;flex-direction:column;gap:12px;padding-top:8px">${S.hostRep?reportHtml(S.hostRep):'<p class="muted"><span class="spin"></span> Loading…</p>'}
+    <button class="btn small ghost" id="repref" style="align-self:flex-start">Refresh</button></div></details>
   ${S.night?`<div style="border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:8px"><h3>Start over</h3><p class="muted" style="font-size:.9rem">Clears every sign-up at ${VENUES[S.hostLoc].name} tonight and restarts sign-up at Set 1. Paid skips and repeat songs stay in the payment report.</p><button class="btn ghost" id="clearq" style="border-color:var(--warn);color:var(--warn)">Clear tonight's list</button></div>`:""}`;
 }
 function openClear(){
@@ -704,6 +707,11 @@ function openClear(){
 }
 bind.host=()=>{
   const pb=$("#pastbox"); if(pb) pb.addEventListener("toggle",()=>{ S.pastOpen=pb.open });
+  // Tonight's payment report: loads when opened, and again on Refresh or whenever the list updates while it's open.
+  const loadRep=async()=>{ try{ const r=await api("tonightreport",{body:{token:S.token}}); S.hostRep=r.report; const box=$("#repbox"); if(box&&box.open) render(true) }catch(e){ if(e.status===401) logout() } };
+  const rb=$("#repbox"); if(rb){ rb.addEventListener("toggle",()=>{ S.repOpen=rb.open; if(rb.open) loadRep() });
+    const rr=$("#repref"); if(rr) rr.onclick=()=>{ rr.disabled=true; loadRep() };
+    if(rb.open && Date.now()-(S.repAt||0)>20000){ S.repAt=Date.now(); loadRep() } }
   const cq=$("#clearq"); if(cq) cq.onclick=openClear;
   bindBar(); $("#sw").onclick=()=>{poll(0);go("hostloc")};
   const run=async(path,body,btn)=>{
