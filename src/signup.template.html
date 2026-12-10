@@ -139,13 +139,13 @@ const tipCard = () => `<div class="tip" id="tip" aria-live="polite"><span class=
 function showTip(step){ tipIx=(tipIx+step+TIPS.length)%TIPS.length; const el=$("#tip"); if(el){ el.outerHTML=tipCard(); $("#nexttip").onclick=()=>{showTip(1); startTips()} } }
 function startTips(){ clearInterval(tipTimer); tipTimer=setInterval(()=>{ if(S.view==="ticket") showTip(1); else { clearInterval(tipTimer); tipTimer=null } }, TIP_MS) }
 const SET_TIMES = {1:"8:30–9:30", 2:"10:00–11:00", 3:"11:30–12:30"};
-// Place within a set: the first 12 (not counting skips) are singers, the rest are backups.
+// Place within a set: the first 10 (not counting skips) are singers, the rest are backups.
 function placeOf(e){
-  if(e.jumped) return {singer:true,spot:null,jumped:true}; // paid skips don't use one of the 12 spots
+  if(e.jumped) return {singer:true,spot:null,jumped:true}; // paid skips don't use one of the singer spots
   if(e.vip) return {singer:true,spot:null,vip:true};       // VIPs a host added are bonus spots too
   if(e.moved) return {singer:true,spot:null,moved:true};   // so are backups who moved up from the set before
   const inSet=S.entries.filter(x=>x.set===e.set&&x.status!=="skipped"&&!bonusOf(x)).sort((a,b)=>a.pos-b.pos);
-  const i=inSet.findIndex(x=>x.id===e.id), n=S.sheet?.singers||12;
+  const i=inSet.findIndex(x=>x.id===e.id), n=S.sheet?.singers||10;
   return i<0?null:(i<n?{singer:true,spot:i+1}:{singer:false,spot:i-n+1});
 }
 const byOrder=(a,b)=>(a.set-b.set)||(a.pos-b.pos);
@@ -156,7 +156,7 @@ function nextSetLine(set){
 }
 function sheetMsg(sh){
   if(!sh) return "";
-  if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s 12 singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the 12 can't. ${nextSetLine(sh.set)}`;
+  if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s ${sh.singers} singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the 12 can't. ${nextSetLine(sh.set)}`;
   if(sh.accepting) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}). ${sh.singers-sh.count} of ${sh.singers} singer spots left.`;
   if(sh.set===1&&sh.auto&&!sh.open) return "Sign-ups for Set 1 open at <b>8:15 pm</b>.";
   if(sh.next) return `Set ${sh.set} is ${sh.full?"full":"closed"}. The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>. Check back on the break!`;
@@ -306,7 +306,7 @@ function openSignup(r){
   if(alreadyInLine()) return;
   const el=sheet(`<form id="f"><span class="eyebrow">Sign up to sing</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
-    ${S.sheet&&S.sheet.count>=S.sheet.singers?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s 12 singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${S.sheet&&S.sheet.count>=S.sheet.singers?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     ${S.sheet&&S.sheet.count>=S.sheet.singers
       ? `<div style="display:flex;flex-direction:column;gap:10px"><button class="btn" id="go">Take a just-in-case spot</button>${S.sheet.next?`<button type="button" class="btn ghost" id="wait">I'll wait for Set ${S.sheet.next} sign-up</button>`:""}<button type="button" class="linkbtn" id="cx">Pick a different song</button></div>`
@@ -367,7 +367,7 @@ function openRepeatSquare(r){
   const el=sheet(`<form id="f"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
     <p>Someone already picked this song tonight. Tip the band <b>$${p.repeatFee}</b> and you can sing it too.</p>
-    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s 12 singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     <button class="btn" id="go">Pay $${p.repeatFee}</button>
     <p class="muted" style="font-size:.9rem;text-align:center">Pay securely with ${SQ_METHODS}. You'll be in line as soon as it goes through.</p>
@@ -392,7 +392,7 @@ function openRepeat(r,manual){
   const el=sheet(`<form id="f"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
     <p>Someone already picked this song tonight. Tip the band <b>$${p.repeatFee}</b> and you can sing it too.</p>
-    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s 12 singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     <p class="muted">Put <b id="rnote"></b> in the payment note so the host can find it.${p.cashtag?` Cash App: <b>$${esc(p.cashtag)}</b>.`:""}${p.venmo?` Venmo: <b>@${esc(p.venmo)}</b>.`:""}</p>
     <div style="display:flex;flex-direction:column;gap:10px;text-align:center">
@@ -504,7 +504,7 @@ function vTicket(){
   else if(pl&&!pl.singer&&S.sheet&&S.sheet.set>me.set){eyebrow+=` · Set ${me.set}`;big="♪";
     line=S.sheet.accepting?`Set ${me.set} is wrapping up and a spot didn't open for you. <b>Set ${S.sheet.set} sign-up is open now</b>, so sign up again to get a spot!`:`A spot didn't open for you in Set ${me.set}. ${sheetMsg(S.sheet)}`;
     backupMoved=true}
-  else if(pl&&!pl.singer){eyebrow+=` · Set ${me.set}`;big="BACKUP";line=`<b>You're a just-in-case backup</b> for Set ${me.set}. You'll only sing if one of the 12 singers can't. ${nextSetLine(me.set)}`}
+  else if(pl&&!pl.singer){eyebrow+=` · Set ${me.set}`;big="BACKUP";line=`<b>You're a just-in-case backup</b> for Set ${me.set}. You'll only sing if one of the ${S.sheet?.singers||10} singers can't. ${nextSetLine(me.set)}`}
   else if(ix===0){big="NOW";line="You're up now! Head to the stage."}
   else if(ix===1){big="2ND";line="You're next! Get close to the stage."}
   else if(ix===2){big="3RD";line="You're 3rd in line. Start heading toward the stage."}
@@ -659,14 +659,14 @@ function vHost(){
     <button class="btn small ghost" data-a="down" data-id="${r.id}" ${i===list.length-1?"disabled":""} aria-label="Move ${esc(r.name)} down">↓</button>
     <button class="btn small ghost" data-a="skip" data-id="${r.id}">Skip</button></div>`}</li>`; };
   const sets=[1,2,3].filter(s=>all.some(r=>r.set===s)||(sh&&s<=sh.set));
-  const setBlock=s=>{ const w=act.filter(r=>r.set===s), kept=all.filter(r=>r.set===s&&r.status!=="skipped"&&!bonusOf(r)).length, n=sh?.singers||12;
+  const setBlock=s=>{ const w=act.filter(r=>r.set===s), kept=all.filter(r=>r.set===s&&r.status!=="skipped"&&!bonusOf(r)).length, n=sh?.singers||10;
     const vips=w.filter(r=>r.vip).length, movers=w.filter(r=>r.moved).length;
     return `<div style="display:flex;flex-direction:column;gap:8px"><div class="topbar"><h3>Set ${s} · ${SET_TIMES[s]}${ended.includes(s)?' <span class="tag deck">Ended</span>':""}</h3><span class="muted" style="font-size:.9rem;font-variant-numeric:tabular-nums">${Math.min(kept,n)} of ${n} singers${kept>n?` · ${kept-n} backup${kept-n===1?"":"s"}`:""}${movers?` · ${movers} moved up`:""}${vips?` · ${vips} VIP`:""}</span></div>
     ${s===stageSet&&w.length&&!ended.includes(s)?`<div class="row"><button class="btn small ghost" id="endset" data-set="${s}">End Set ${s}</button></div>`:""}
     ${w.length?`<ol class="q">${w.map((r,i)=>item(r,i,w)).join("")}</ol>`:`<div class="empty">${kept?"Everyone in this set has had a turn.":"No sign-ups yet."}</div>`}</div>`; };
   let ctl="";
   if(sh){
-    const state = sh.accepting?`<b>Set ${sh.set} sign-up is open</b> · ${sh.count} of ${sh.perSet} (12 singers + 3 backups)`
+    const state = sh.accepting?`<b>Set ${sh.set} sign-up is open</b> · ${sh.count} of ${sh.perSet} (${sh.singers} singers + ${sh.perSet-sh.singers} backups)`
       : sh.full?`<b>Set ${sh.set} is full</b> · ${sh.count} of ${sh.perSet}`
       : (sh.set===1&&sh.auto)?`<b>Set 1 sign-up opens at 8:15 pm</b>` : `<b>Set ${sh.set} sign-up is closed</b>`;
     const btns=[];
@@ -736,7 +736,7 @@ function openEndSet(set,run){
   const el=sheet(`<form id="es"><span class="eyebrow">End Set ${set}</span>
     ${backups.length?`<p>${nx?`<b>${backups.length} backup${backups.length===1?"":"s"}</b> (${names(backups)}) will be asked on their phone if they want to move to <b>Set ${nx}</b>'s first 5 singers. They go to Already sang until they answer.`:`<b>${backups.length} backup${backups.length===1?"":"s"}</b> (${names(backups)}) didn't get up. Set 3 is the last set, so they go to Already sang.`}</p>`:`<p>No backups are waiting in Set ${set}.</p>`}
     ${vips.length&&nx?`<p class="muted">${vips.length} VIP${vips.length===1?"":"s"} (${names(vips)}) will move to the top of Set ${nx}.</p>`:""}
-    ${singers.length?`<p class="muted">${singers.length} of the 12 singer${singers.length===1?"":"s"} (${names(singers)}) haven't sung yet. They stay in line.</p>`:""}
+    ${singers.length?`<p class="muted">${singers.length} of the ${S.sheet?.singers||10} singer${singers.length===1?"":"s"} (${names(singers)}) haven't sung yet. They stay in line.</p>`:""}
     <button class="btn" id="esgo">End Set ${set}</button><button type="button" class="btn ghost" id="cx">Cancel</button></form>`);
   $("#cx").onclick=()=>el.remove();
   $("#es").onsubmit=e=>{ e.preventDefault(); el.remove(); S.pastOpen=true; run("sheet",{op:"endSet",set}) };
@@ -746,7 +746,7 @@ function openVip(run){
   const lowest=(S.entries.filter(r=>r.status==="waiting").map(r=>r.set).sort((a,b)=>a-b)[0])||(S.sheet?S.sheet.set:1);
   const sets=[1,2,3].filter(n=>n>=lowest);
   const el=sheet(`<form id="vf"><span class="eyebrow">Add a VIP</span>
-    <p class="muted" style="font-size:.95rem">Any name, any song. VIPs are bonus spots: they don't take one of the 12 singer or 3 backup spots, and they never get a phone prompt.</p>
+    <p class="muted" style="font-size:.95rem">Any name, any song. VIPs are bonus spots: they don't take one of the singer or backup spots, and they never get a phone prompt.</p>
     <div class="field"><label for="vn">Name</label><input id="vn" maxlength="30" required autocomplete="off"></div>
     <div class="field"><label for="vs">Song</label><input id="vs" maxlength="120" required autocomplete="off" list="vsongs"><datalist id="vsongs">${LIB.map(r=>`<option value="${esc(r.t)}">${esc(r.a)}</option>`).join("")}</datalist></div>
     <div class="field"><label for="va">Artist (optional)</label><input id="va" maxlength="120" autocomplete="off"></div>

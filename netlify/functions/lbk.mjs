@@ -10,8 +10,8 @@ const VENUES = {
 };
 const RADIUS_M = 300;            // phone must be this close to the venue (plus GPS accuracy, capped)
 const MAX_PER_NIGHT = 400;
-// Three sets a night. Each sign-up sheet takes 12 singers + 3 backups.
-const SINGERS = 12, BACKUPS = 3, PER_SET = SINGERS + BACKUPS, LAST_SET = 3;
+// Three sets a night. Each sign-up sheet takes 10 singers + 2 backups.
+const SINGERS = 10, BACKUPS = 2, PER_SET = SINGERS + BACKUPS, LAST_SET = 3;
 const SET1_OPENS = 20 * 60 + 15;             // Set 1 sheet opens automatically at 8:15 pm
 const NEXT_SHEET_AT = { 2: "9:30", 3: "11:30" }; // shown to guests; hosts open sets 2 and 3 with a button
 const LOCK_AFTER = 5, LOCK_MS = 5 * 60e3;
@@ -109,7 +109,7 @@ function chicagoMinutes() {
   return get("hour") * 60 + get("minute");
 }
 const entrySet = (e) => e.set || 1;
-// Bonus spots don't use one of a set's 12 singer or 3 backup spots: paid skips, VIPs a host added,
+// Bonus spots don't use one of a set's singer or backup spots: paid skips, VIPs a host added,
 // and backups who moved up from the set before.
 const bonus = (e) => !!(e.jumped || e.vip || e.moved);
 // Where tonight's sign-up stands: which sheet is current, whether it's open, and how full it is.
@@ -117,7 +117,7 @@ function sheetStatus(d, cfg) {
   const sheet = d.sheet || { set: 1, open: null }; // open: null = Set 1 opens on the clock
   let open = sheet.open;
   if (open === null) { const m = chicagoMinutes(); open = !!cfg.testMode || m >= SET1_OPENS || m < 6 * 60; }
-  // Paid skips don't take one of the 12 singer or 3 backup spots.
+  // Paid skips don't take one of the singer or backup spots.
   const count = d.entries.filter((e) => entrySet(e) === sheet.set && e.status !== "skipped" && !bonus(e)).length;
   const full = count >= PER_SET;
   return { set: sheet.set, open, full, accepting: open && !full, count, perSet: PER_SET, singers: SINGERS, backups: BACKUPS,
