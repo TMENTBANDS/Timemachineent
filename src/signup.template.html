@@ -111,6 +111,11 @@ details.past[open] summary{margin-bottom:10px}
 /* bottom sheets never run off the top of the screen; they scroll inside when a phone keyboard is open */
 .sheet form{max-height:calc(100% - 12px);max-height:calc(100dvh - 12px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.terms{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:.88rem;line-height:1.4;cursor:pointer}
+.terms input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:#ff8a1f}
+.terms ul{margin:6px 0;padding-left:18px;display:flex;flex-direction:column;gap:4px;color:var(--muted)}
+.terms a{color:inherit;text-decoration:underline}
+.terms.need{border-color:#ff6b5b}
 </style>
 </head>
 <body>
@@ -156,7 +161,7 @@ function nextSetLine(set){
 }
 function sheetMsg(sh){
   if(!sh) return "";
-  if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s ${sh.singers} singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the 12 can't. ${nextSetLine(sh.set)}`;
+  if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s ${sh.singers} singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the ${sh.singers} can't. ${nextSetLine(sh.set)}`;
   if(sh.accepting) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}). ${sh.singers-sh.count} of ${sh.singers} singer spots left.`;
   if(sh.set===1&&sh.auto&&!sh.open) return "Sign-ups for Set 1 open at <b>8:15 pm</b>.";
   if(sh.next) return `Set ${sh.set} is ${sh.full?"full":"closed"}. The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>. Check back on the break!`;
@@ -306,7 +311,7 @@ function openSignup(r){
   if(alreadyInLine()) return;
   const el=sheet(`<form id="f"><span class="eyebrow">Sign up to sing</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
-    ${S.sheet&&S.sheet.count>=S.sheet.singers?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${S.sheet&&S.sheet.count>=S.sheet.singers?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the ${S.sheet.singers} can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     ${S.sheet&&S.sheet.count>=S.sheet.singers
       ? `<div style="display:flex;flex-direction:column;gap:10px"><button class="btn" id="go">Take a just-in-case spot</button>${S.sheet.next?`<button type="button" class="btn ghost" id="wait">I'll wait for Set ${S.sheet.next} sign-up</button>`:""}<button type="button" class="linkbtn" id="cx">Pick a different song</button></div>`
@@ -335,7 +340,26 @@ const pay=()=>S.settings?.payments||{on:false,fee:50,repeatFee:20};
 // Sing a song that's already taken tonight: tip the band, then a host confirms the payment before you're in line.
 // Square: one Pay button. Square's page takes Cash App Pay, Apple Pay, Google Pay or a card, and the site confirms it by itself.
 const SQ_METHODS="Cash App Pay, Apple Pay, Google Pay or card";
+// Terms guests must agree to before any paid skip or repeat song. Full text lives at /karaoke-terms (keep both in step).
+function termsPoints(kind){ const p=pay();
+  return kind==="skip"?[
+    `My $${p.fee} is a tip to the band to move my song to the next open spot, right after the current singer. It is not a reservation for an exact time.`,
+    `Once my song has been moved up, the tip is final and non-refundable, including if I leave, I'm not at the stage when my name is called, or I change my mind.`,
+    `If the band can't perform my song tonight, I'll get a full refund.`,
+    `The host may adjust the order when the show needs it (for example, VIP guests or technical issues).`]
+  :[
+    `My $${p.repeatFee} is a tip to the band so I can sing a song someone already picked tonight. It puts me on the sign-up list in the usual order; it does not move me up.`,
+    `Once I'm on the list, the tip is final and non-refundable, including if I leave, I'm not at the stage when my name is called, or I change my mind.`,
+    `If the band can't perform my song tonight, I'll get a full refund.`] }
+function termsBox(kind){
+  return `<label class="terms"><input type="checkbox" id="agree" ${S.agreed&&S.agreed[kind]?"checked":""}>
+    <span><b>I agree to the ${kind==="skip"?"Skip to Next":"Repeat Song"} terms:</b><ul>${termsPoints(kind).map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+    <a href="/karaoke-terms" target="_blank" rel="noopener">Read the full terms</a></span></label>` }
+function agreeOk(errEl){ const a=$("#agree"); if(!a) return true;
+  if(a.checked){ S.agreed=S.agreed||{}; S.agreed[a.closest("form").dataset.kind]=true; return true }
+  if(errEl) errEl.textContent="Tick the box to agree to the terms first."; a.closest("label").classList.add("need"); a.focus(); return false }
 async function goPay(body,btn,errEl){
+  if(!agreeOk(errEl)) return; body={...body,agree:true};
   btn.disabled=true; const label=btn.textContent; btn.textContent="Opening Square…";
   try{ const r=await api("checkout",{body}); S.mine={id:r.id,loc:S.loc,night:S.settings.night}; store.set("lbk-mine",S.mine); location.href=r.url }
   catch(err){
@@ -355,6 +379,7 @@ function alreadyInLine(){
 }
 // "Pay with cash": guest brings the money to the host; the host sees a gold box and confirms.
 async function payCash(kind,data,btn,errEl,done){
+  if(!agreeOk(errEl)) return; data={...data,agree:true};
   btn.disabled=true;
   try{
     if(kind==="skip"){ const r=await api("skipreq",{body:{...data,method:"cash"}}); S.entries=r.entries; S.sheet=r.sheet; }
@@ -364,11 +389,12 @@ async function payCash(kind,data,btn,errEl,done){
 }
 function openRepeatSquare(r){
   const p=pay(), backup=S.sheet&&S.sheet.count>=S.sheet.singers;
-  const el=sheet(`<form id="f"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
+  const el=sheet(`<form id="f" data-kind="repeat"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
     <p>Someone already picked this song tonight. Tip the band <b>$${p.repeatFee}</b> and you can sing it too.</p>
-    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the ${S.sheet.singers} can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
+    ${termsBox("repeat")}
     <button class="btn" id="go">Pay $${p.repeatFee}</button>
     <p class="muted" style="font-size:.9rem;text-align:center">Pay securely with ${SQ_METHODS}. You'll be in line as soon as it goes through.</p>
     ${p.venmo?`<button type="button" class="btn ghost" id="usevenmo">Pay with Venmo instead</button>`:""}
@@ -378,7 +404,7 @@ function openRepeatSquare(r){
   $("#cx").onclick=()=>el.remove(); setTimeout(()=>{const n=$("#nm"); if(n&&!n.value) n.focus()},60);
   $("#f").onsubmit=e=>{ e.preventDefault(); const name=$("#nm").value.trim(); if(!name) return; store.set("lbk-name",name);
     goPay({kind:"repeat",loc:S.loc,name,song:r.t,artist:r.a,device,...(S.geo||{})},$("#go"),$("#err")) };
-  const uv=$("#usevenmo"); if(uv) uv.onclick=()=>{ const n=$("#nm").value.trim(); if(n) store.set("lbk-name",n); el.remove(); openRepeat(r,true) };
+  const uv=$("#usevenmo"); if(uv) uv.onclick=()=>{ if(!agreeOk($("#err"))) return; const n=$("#nm").value.trim(); if(n) store.set("lbk-name",n); el.remove(); openRepeat(r,true) };
   $("#usecash").onclick=()=>{ const name=$("#nm").value.trim(); if(!name){ $("#err").textContent="Add your name first so the host knows who's paying."; $("#nm").focus(); return } store.set("lbk-name",name);
     payCash("repeat",{loc:S.loc,name,song:r.t,artist:r.a,device,...(S.geo||{})},$("#usecash"),$("#err"),()=>{el.remove();go("ticket");refresh();poll(5000)}) };
 }
@@ -389,11 +415,12 @@ function openRepeat(r,manual){
   const p=pay(), where=VENUES[S.loc].name.replace("Sidecar ",""), backup=S.sheet&&S.sheet.count>=S.sheet.singers;
   const link=(m,name)=>{ const note=encodeURIComponent(`Repeat song - ${where} - ${name||"?"} - ${r.t}`);
     return m==="cashapp"?`https://cash.app/$${encodeURIComponent(p.cashtag)}/${p.repeatFee}`:`https://venmo.com/${encodeURIComponent(p.venmo)}?txn=pay&amount=${p.repeatFee}&note=${note}` };
-  const el=sheet(`<form id="f"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
+  const el=sheet(`<form id="f" data-kind="repeat"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
     <p>Someone already picked this song tonight. Tip the band <b>$${p.repeatFee}</b> and you can sing it too.</p>
-    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the 12 can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
+    ${backup?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the ${S.sheet.singers} can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
+    ${termsBox("repeat")}
     <p class="muted">Put <b id="rnote"></b> in the payment note so the host can find it.${p.cashtag?` Cash App: <b>$${esc(p.cashtag)}</b>.`:""}${p.venmo?` Venmo: <b>@${esc(p.venmo)}</b>.`:""}</p>
     <div style="display:flex;flex-direction:column;gap:10px;text-align:center">
       ${p.cashtag?`<a class="btn" data-m="cashapp" target="_blank" rel="noopener">Pay $${p.repeatFee} with Cash App</a>`:""}
@@ -411,12 +438,13 @@ function openRepeat(r,manual){
   $("#cx").onclick=()=>el.remove(); setTimeout(()=>{const n=$("#nm"); if(n&&!n.value) n.focus()},60);
   el.querySelectorAll("a[data-m]").forEach(a=>a.addEventListener("click",e=>{
     if(!$("#nm").value.trim()){ e.preventDefault(); $("#err").textContent="Add your name first so the host can match your payment."; $("#nm").focus(); return }
+    if(!agreeOk($("#err"))){ e.preventDefault(); return }
     method=a.dataset.m; const b=$("#go"); b.disabled=false; b.className="btn"; b.textContent=`I've paid with ${method==="venmo"?"Venmo":"Cash App"}`; }));
   $("#f").onsubmit=async e=>{
-    e.preventDefault(); const name=$("#nm").value.trim(); if(!name||!method) return;
+    e.preventDefault(); const name=$("#nm").value.trim(); if(!name||!method) return; if(!agreeOk($("#err"))) return;
     $("#go").disabled=true; $("#go").textContent="Sending…";
     try{
-      const res=await api("signup",{body:{loc:S.loc,name,song:r.t,artist:r.a,device,repeat:true,method,...(S.geo||{})}});
+      const res=await api("signup",{body:{loc:S.loc,name,song:r.t,artist:r.a,device,repeat:true,method,agree:true,...(S.geo||{})}});
       store.set("lbk-name",name); S.mine={id:res.id,loc:S.loc,night:S.settings.night}; store.set("lbk-mine",S.mine);
       el.remove(); go("ticket"); refresh(); poll(5000);
     }catch(err){
@@ -442,8 +470,9 @@ function skipBlock(me,ix){
 }
 function openSkipSquare(me){
   const p=pay();
-  const el=sheet(`<form id="sk"><span class="eyebrow">Skip to next · $${p.fee}</span>
+  const el=sheet(`<form id="sk" data-kind="skip"><span class="eyebrow">Skip to next · $${p.fee}</span>
     <p>Tip the band $${p.fee} and you'll sing right after the current singer.</p>
+    ${termsBox("skip")}
     <button class="btn" id="go">Pay $${p.fee}</button>
     <p class="muted" style="font-size:.9rem;text-align:center">Pay securely with ${SQ_METHODS}. You'll move up as soon as it goes through.</p>
     ${p.venmo?`<button type="button" class="btn ghost" id="usevenmo">Pay with Venmo instead</button>`:""}
@@ -452,7 +481,7 @@ function openSkipSquare(me){
     <p class="muted" id="skerr" role="alert"></p></form>`);
   $("#cx").onclick=()=>el.remove();
   $("#sk").onsubmit=e=>{ e.preventDefault(); goPay({kind:"skip",loc:S.loc,id:me.id,device},$("#go"),$("#skerr")) };
-  const uv=$("#usevenmo"); if(uv) uv.onclick=()=>{ el.remove(); openSkip(me,true) };
+  const uv=$("#usevenmo"); if(uv) uv.onclick=()=>{ if(!agreeOk($("#skerr"))) return; el.remove(); openSkip(me,true) };
   $("#usecash").onclick=()=>payCash("skip",{loc:S.loc,id:me.id,device},$("#usecash"),$("#skerr"),()=>{el.remove();render()});
 }
 function openSkip(me,manual){
@@ -462,8 +491,9 @@ function openSkip(me,manual){
   const links=[];
   if(p.cashtag) links.push(`<a class="btn" data-m="cashapp" href="https://cash.app/$${encodeURIComponent(p.cashtag)}/${p.fee}" target="_blank" rel="noopener">Pay with Cash App</a>`);
   if(p.venmo) links.push(`<a class="btn" data-m="venmo" href="https://venmo.com/${encodeURIComponent(p.venmo)}?txn=pay&amount=${p.fee}&note=${note}" target="_blank" rel="noopener">Pay with Venmo</a>`);
-  const el=sheet(`<form id="sk"><span class="eyebrow">Skip to next · $${p.fee}</span>
+  const el=sheet(`<form id="sk" data-kind="skip"><span class="eyebrow">Skip to next · $${p.fee}</span>
     <p>Tip the band $${p.fee} and you'll sing right after the current singer.</p>
+    ${termsBox("skip")}
     <p class="muted">Put <b>${esc(noteText)}</b> in the payment note so the host can find it.${p.cashtag?` Cash App: <b>$${esc(p.cashtag)}</b>.`:""}${p.venmo?` Venmo: <b>@${esc(p.venmo)}</b>.`:""}</p>
     <div style="display:flex;flex-direction:column;gap:10px;text-align:center">${links.join("")}</div>
     ${p.venmo?`<div class="status"><span><b>Paying with Venmo?</b> After you pay, show your Venmo payment to the host at the stage. You'll move up once they've seen it.</span></div>`:""}
@@ -472,11 +502,11 @@ function openSkip(me,manual){
     <button type="button" class="linkbtn" id="cx">Never mind</button>
     <p class="muted" id="skerr" role="alert"></p></form>`);
   let method=null;
-  el.querySelectorAll("a[data-m]").forEach(a=>a.addEventListener("click",()=>{ method=a.dataset.m; const b=$("#paid"); b.disabled=false; b.className="btn"; b.textContent=`I've paid with ${method==="venmo"?"Venmo":"Cash App"}`; }));
+  el.querySelectorAll("a[data-m]").forEach(a=>a.addEventListener("click",e=>{ if(!agreeOk($("#skerr"))){ e.preventDefault(); return } method=a.dataset.m; const b=$("#paid"); b.disabled=false; b.className="btn"; b.textContent=`I've paid with ${method==="venmo"?"Venmo":"Cash App"}`; }));
   $("#cx").onclick=()=>el.remove();
   $("#usecash").onclick=()=>payCash("skip",{loc:S.loc,id:me.id,device},$("#usecash"),$("#skerr"),()=>{el.remove();render()});
-  $("#paid").onclick=async()=>{ $("#paid").disabled=true;
-    try{ const r=await api("skipreq",{body:{loc:S.loc,id:me.id,device,method}}); S.entries=r.entries; S.sheet=r.sheet; el.remove(); render() }
+  $("#paid").onclick=async()=>{ if(!agreeOk($("#skerr"))) return; $("#paid").disabled=true;
+    try{ const r=await api("skipreq",{body:{loc:S.loc,id:me.id,device,method,agree:true}}); S.entries=r.entries; S.sheet=r.sheet; el.remove(); render() }
     catch(e){ $("#skerr").textContent=e.error; $("#paid").disabled=false } };
 }
 async function payCheck(){ try{ const r=await api("paycheck",{body:{loc:S.loc,id:S.mine&&S.mine.id}}); S.entries=r.entries; S.night=r.night; S.sheet=r.sheet; S.lastErr="" }catch(e){ S.lastErr=e.error } if(S.view==="ticket") render() }
@@ -807,7 +837,7 @@ function squareBox(){
 }
 function lastWed(){ const d=new Date(Date.now()-6*3600e3), ymd=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago"}).format(d), x=new Date(ymd+"T12:00:00Z"); x.setUTCDate(x.getUTCDate()-((x.getUTCDay()-3+7)%7)); return x.toISOString().slice(0,10) }
 function reportHtml(r){
-  const rows=list=>list.length?`<ul class="q">${list.map(i=>`<li style="grid-template-columns:1fr"><span class="who">${esc(i.name)} · $${i.fee} via ${esc(i.method)}</span><span class="what">${esc(i.song)} · ${fmtTime(i.at)}${i.confirmedBy?` · confirmed by ${esc(i.confirmedBy)}`:""}</span></li>`).join("")}</ul>`:`<p class="muted">None</p>`;
+  const rows=list=>list.length?`<ul class="q">${list.map(i=>`<li style="grid-template-columns:1fr"><span class="who">${esc(i.name)} · $${i.fee} via ${esc(i.method)}</span><span class="what">${esc(i.song)} · ${fmtTime(i.at)}${i.termsAt?` · agreed to terms ${fmtTime(i.termsAt)}`:""}${i.confirmedBy?` · confirmed by ${esc(i.confirmedBy)}`:""}</span></li>`).join("")}</ul>`:`<p class="muted">None</p>`;
   const reps=l=>l.repeats||[];
   return r.locations.map(l=>`<div style="display:flex;flex-direction:column;gap:6px"><div class="topbar"><b>${esc(l.name)}</b><span class="muted" style="font-variant-numeric:tabular-nums">${l.count} paid skip${l.count===1?"":"s"} · $${l.total}</span></div>
     ${rows(l.items)}

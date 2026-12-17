@@ -11,6 +11,16 @@ const VENUES = {
 const RADIUS_M = 300;            // phone must be this close to the venue (plus GPS accuracy, capped)
 const MAX_PER_NIGHT = 400;
 // Three sets a night. Each sign-up sheet takes 10 singers + 2 backups.
+// Paid-skip and repeat-song terms guests must tick before paying (full text: /karaoke-terms). Bump TERMS_VERSION when the wording changes.
+const TERMS_VERSION = "2026-12-16";
+// What the guest agreed to, kept on their sign-up as proof (time, terms version, network address and browser).
+function termsRecord(req, body, kind) {
+  if (!body || !body.agree) return null;
+  return { kind, v: TERMS_VERSION, at: new Date().toISOString(),
+    ip: (req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-forwarded-for") || "").split(",")[0].trim().slice(0, 64),
+    ua: (req.headers.get("user-agent") || "").slice(0, 300) };
+}
+const NEED_TERMS = "Please tick the box to agree to the terms first. (If you don't see a box, refresh this page.)";
 const SINGERS = 10, BACKUPS = 2, PER_SET = SINGERS + BACKUPS, LAST_SET = 3;
 const SET1_OPENS = 20 * 60 + 15;             // Set 1 sheet opens automatically at 8:15 pm
 const NEXT_SHEET_AT = { 2: "9:30", 3: "11:30" }; // shown to guests; hosts open sets 2 and 3 with a button
@@ -158,14 +168,15 @@ function sqOf(e) {
   if (e.status === "waiting" && !e.jumped && e.skipReq && e.skipReq.sq) return e.skipReq.sq;
   return null;
 }
-async function createLink(cfg, { entryId, kind, fee, name, song, loc, origin }) {
+async function createLink(cfg, { entryId, kind, fee, name, song, loc, origin, terms }) {
   const what = kind === "skip" ? "Skip to next" : "Repeat song", where = VENUES[loc].name;
   const j = await sqCall(cfg.square, "POST", "/v2/online-checkout/payment-links", {
     idempotency_key: kind + "-" + entryId + "-" + crypto.randomBytes(6).toString("hex"),
     quick_pay: { name: what + " - " + where, price_money: { amount: Math.round(fee * 100), currency: cfg.square.currency || "USD" }, location_id: cfg.square.locationId },
     checkout_options: { redirect_url: origin + "/signup?paid=" + encodeURIComponent(entryId) + "&loc=" + loc, allow_tipping: false, ask_for_shipping_address: false,
       accepted_payment_methods: { apple_pay: true, google_pay: true, cash_app_pay: true, afterpay_clearpay: false } },
-    payment_note: (what + " - " + where.replace("Sidecar ", "") + " - " + name + " - " + song).slice(0, 500),
+    payment_note: (what + " - " + where.replace("Sidecar ", "") + " - " + name + " - " + song
+      + (terms ? " - Guest agreed to terms (timemachineent.com/karaoke-terms, v" + terms.v + ") at " + new Date(terms.at).toLocaleTimeString("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" }) : "")).slice(0, 500),
   });
   const pl = j.payment_link || {};
   if (!pl.url || !pl.order_id) throw new Error("Square didn't return a payment page.");
@@ -313,7 +324,7 @@ async function doSignup(cfg, body, opts) {
     }
     // Repeat song: the spot is held as pending until the payment is confirmed (by Square, or by a host checking Cash App / Venmo).
     if (repeat) Object.assign(e, { status: "pending", repeat: true, repeatFee: paymentsView(cfg).repeatFee,
-      repeatReq: { method: opts.method, at: new Date().toISOString() } });
+      repeatReq: { method: opts.method, at: new Date().toISOString() }, ...(opts.terms ? { repeatTerms: opts.terms } : {}) });
     d.entries.push(e);
     return { ok: true, id: e.id, backup: sh.count >= SINGERS ? sh.count - SINGERS + 1 : 0 };
   });
@@ -331,7 +342,7 @@ export default async (req) => {
   try {
     // ---------- public ----------
     if (route === "settings" && req.method === "GET") {
-      return json({ testMode: !!cfg.testMode, payments: paymentsView(cfg), night: nightKey(), venues: Object.fromEntries(Object.entries(VENUES).map(([k, v]) => [k, v.name])) });
+      return json({ testMode: !!cfg.testMode, payments: paymentsView(cfg), termsVersion: TERMS_VERSION, night: nightKey(), venues: Object.fromEntries(Object.entries(VENUES).map(([k, v]) => [k, v.name])) });
     }
     if (route === "report" && req.method === "GET") {
       const key = url.searchParams.get("key") || req.headers.get("x-report-key") || "";
@@ -386,6 +397,8 @@ export default async (req) => {
       const loc = body.loc; if (!VENUES[loc]) return fail("Unknown location.");
       if (!squareOn(cfg)) return fail("Payments aren't set up right now. See the host at the stage.");
       const origin = url.origin, pv = paymentsView(cfg);
+      const terms = termsRecord(req, body, body.kind);
+      if (!terms) return fail(NEED_TERMS);
       if (body.kind === "skip") {
         const device = clean(body.device, 64);
         const n = (await store().get(nightPath(loc), { type: "json" })) || { entries: [] };
@@ -393,20 +406,20 @@ export default async (req) => {
         if (!e || e.status !== "waiting") return fail("We couldn't find your spot in line.", 404);
         if (e.jumped) return fail("You're already skipping to next.", 409);
         const open = sqOf(e); if (open && Date.now() - Date.parse(open.at) < SQ_EXPIRE_MS - 30e3) return json({ url: open.url, id: e.id });
-        let link; try { link = await createLink(cfg, { entryId: e.id, kind: "skip", fee: pv.fee, name: e.name, song: e.song, loc, origin }); }
+        let link; try { link = await createLink(cfg, { entryId: e.id, kind: "skip", fee: pv.fee, name: e.name, song: e.song, loc, origin, terms }); }
         catch (err) { console.error("square link", err.message); return fail("Square couldn't start the payment. Try again, or see the host at the stage.", 502); }
         const out = await update(nightPath(loc), { entries: [] }, (d) => {
           const x = d.entries.find((y) => y.id === e.id);
           if (!x || x.status !== "waiting" || x.jumped) return { __error: "We couldn't find your spot in line.", status: 404 };
-          x.skipReq = { method: "Square", at: link.at, sq: link }; delete x.skipDenied; return { ok: true };
+          x.skipReq = { method: "Square", at: link.at, sq: link }; x.skipTerms = terms; delete x.skipDenied; return { ok: true };
         });
         if (out.__error) return fail(out.__error, out.status);
         return json({ url: link.url, id: e.id });
       }
       if (body.kind === "repeat") {
-        const res = await doSignup(cfg, body, { repeat: true, method: "Square" });
+        const res = await doSignup(cfg, body, { repeat: true, method: "Square", terms });
         if (res.error) return json(res.error, res.status);
-        let link; try { link = await createLink(cfg, { entryId: res.out.id, kind: "repeat", fee: pv.repeatFee, name: res.name, song: res.song, loc, origin }); }
+        let link; try { link = await createLink(cfg, { entryId: res.out.id, kind: "repeat", fee: pv.repeatFee, name: res.name, song: res.song, loc, origin, terms }); }
         catch (err) { console.error("square link", err.message);
           await update(nightPath(loc), { entries: [] }, (d) => { d.entries = d.entries.filter((x) => x.id !== res.out.id); return { ok: true }; });
           return fail("Square couldn't start the payment. Try again, or see the host at the stage.", 502); }
@@ -417,7 +430,9 @@ export default async (req) => {
     }
     if (route === "signup" && req.method === "POST") {
       if (body.repeat && squareOn(cfg) && body.method !== "venmo" && body.method !== "cash") return fail("Tap Pay to pay with Square.");
-      const res = await doSignup(cfg, body, { repeat: !!body.repeat, method: body.method === "venmo" ? "Venmo" : body.method === "cash" ? "Cash" : "Cash App" });
+      const terms = body.repeat ? termsRecord(req, body, "repeat") : null;
+      if (body.repeat && !terms) return fail(NEED_TERMS);
+      const res = await doSignup(cfg, body, { repeat: !!body.repeat, method: body.method === "venmo" ? "Venmo" : body.method === "cash" ? "Cash" : "Cash App", terms });
       if (res.error) return json(res.error, res.status);
       return json(res.out);
     }
@@ -447,12 +462,14 @@ export default async (req) => {
       const loc = body.loc; if (!VENUES[loc]) return fail("Unknown location.");
       if (!paymentsView(cfg).on) return fail("Skip to next isn't available right now.");
       if (squareOn(cfg) && body.method !== "venmo" && body.method !== "cash") return fail("Tap Pay to pay with Square.");
+      const terms = termsRecord(req, body, "skip");
+      if (!terms) return fail(NEED_TERMS);
       const method = body.method === "venmo" ? "Venmo" : body.method === "cash" ? "Cash" : "Cash App", device = clean(body.device, 64);
       const out = await update(nightPath(loc), { entries: [] }, (d) => {
         const e = d.entries.find((x) => x.id === body.id && x.device === device);
         if (!e || e.status !== "waiting") return { __error: "We couldn't find your spot in line.", status: 404 };
         if (e.jumped) return { __error: "You're already skipping to next.", status: 409 };
-        e.skipReq = { method, at: new Date().toISOString() }; delete e.skipDenied;
+        e.skipReq = { method, at: new Date().toISOString() }; e.skipTerms = terms; delete e.skipDenied;
         return { ok: true };
       });
       if (out.__error) return fail(out.__error, out.status);

@@ -25,12 +25,12 @@ export async function buildReport(night) {
     const allEntries = [...(n.cleared || []), ...n.entries]; // include sign-ups from a list a host cleared
     const items = allEntries.filter((e) => e.jumped).sort((a, b) => String(a.paidAt || "").localeCompare(String(b.paidAt || ""))).map((e) => ({
       name: e.name, song: e.song, artist: e.artist, method: e.paidVia || "Not recorded", fee: e.paidFee || defaultFee,
-      at: e.paidAt || null, confirmedBy: e.jumpedBy || "", sang: e.status === "done",
+      at: e.paidAt || null, confirmedBy: e.jumpedBy || "", sang: e.status === "done", termsAt: (e.skipTerms && e.skipTerms.at) || null,
     }));
     // Repeat songs: guests who tipped to sing a song someone else already picked that night.
     const repeats = allEntries.filter((e) => e.repeatPaid).sort((a, b) => String(a.repeatAt || "").localeCompare(String(b.repeatAt || ""))).map((e) => ({
       name: e.name, song: e.song, artist: e.artist, method: e.repeatVia || "Not recorded", fee: e.repeatFee || defaultRepeatFee,
-      at: e.repeatAt || null, confirmedBy: e.repeatBy || "", sang: e.status === "done",
+      at: e.repeatAt || null, confirmedBy: e.repeatBy || "", sang: e.status === "done", termsAt: (e.repeatTerms && e.repeatTerms.at) || null,
     }));
     locations.push({ loc, name, items, count: items.length, total: items.reduce((s, i) => s + i.fee, 0),
       repeats, repeatCount: repeats.length, repeatTotal: repeats.reduce((s, i) => s + i.fee, 0), signups: allEntries.length });
@@ -48,9 +48,9 @@ export function reportText(r) {
   for (const l of r.locations) {
     lines.push(`${l.name.toUpperCase()}: ${l.count} paid skip${l.count === 1 ? "" : "s"}, $${l.total}`);
     if (!l.items.length) lines.push("  None");
-    for (const i of l.items) lines.push(`  - ${i.name}: ${i.song} (${i.artist}). $${i.fee} via ${i.method}, ${t(i.at)}${i.confirmedBy ? `, confirmed by ${i.confirmedBy}` : ""}`);
+    for (const i of l.items) lines.push(`  - ${i.name}: ${i.song} (${i.artist}). $${i.fee} via ${i.method}, ${t(i.at)}${i.confirmedBy ? `, confirmed by ${i.confirmedBy}` : ""}${i.termsAt ? `, agreed to terms ${t(i.termsAt)}` : ""}${i.sang ? ", sang it" : ""}`);
     lines.push(`  Repeat songs: ${l.repeatCount}, $${l.repeatTotal}`);
-    for (const i of l.repeats) lines.push(`  - ${i.name}: ${i.song} (${i.artist}). $${i.fee} via ${i.method}, ${t(i.at)}${i.confirmedBy ? `, confirmed by ${i.confirmedBy}` : ""}`);
+    for (const i of l.repeats) lines.push(`  - ${i.name}: ${i.song} (${i.artist}). $${i.fee} via ${i.method}, ${t(i.at)}${i.confirmedBy ? `, confirmed by ${i.confirmedBy}` : ""}${i.termsAt ? `, agreed to terms ${t(i.termsAt)}` : ""}${i.sang ? ", sang it" : ""}`);
     lines.push("");
   }
   lines.push(`TOTAL PAID SKIPS: ${r.count}, $${r.total}`);
