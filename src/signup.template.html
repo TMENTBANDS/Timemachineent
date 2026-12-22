@@ -51,6 +51,7 @@ a.btn{display:block;text-decoration:none}
 .topbar.withsp{gap:8px}.splogo{flex:0 1 118px;min-width:74px;display:flex}.splogo img{display:block;width:100%;height:auto}
 @media (max-width:440px){.topbar.withsp .tn{display:none}.topbar.withsp .pill{padding:5px 9px;font-size:.78rem;gap:5px}.topbar.withsp .linkbtn{font-size:.85rem}}
 @media (max-width:355px){.topbar.withsp{flex-wrap:wrap}}
+.spcard{border:1px solid var(--line);border-radius:18px;background:var(--panel);padding:18px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}.spcard img{display:block;width:100%;max-width:270px;height:auto;margin:4px 0}.spcard a{text-decoration:none}.spcard .spphone{font-family:var(--display);font-size:1.7rem;line-height:1.2;letter-spacing:.02em;color:var(--fg)}.spcard .spsite{font-weight:700;color:var(--gold);padding:4px 0}.spcard .muted{font-size:.88rem}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .search{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-direction:column;gap:10px}
 .search input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:1.05rem}
@@ -133,10 +134,17 @@ const VENUES = {
 const API = "/api/lbk/";
 // Sponsors. Each shows only at its location, up to the end of its last night (6 am the next morning).
 const SPONSORS = [
-  {loc:"frisco", until:"2026-12-24T06:00:00-06:00", name:"MK Injury Attorneys, PLLC", logo:"/mk-injury-logo.webp"}
+  {loc:"frisco", until:"2026-12-24T06:00:00-06:00", name:"MK Injury Attorneys, PLLC", logo:"/mk-injury-logo.webp",
+   phone:"(945) 337-7541", site:"mkinjuryattorneys.com", siteUrl:"https://www.mkinjuryattorneys.com/", contact:"Michael Kagramanian, Esq. · Dallas, TX"}
 ];
 const sponsorFor = loc => SPONSORS.find(x=>x.loc===loc && Date.now()<Date.parse(x.until));
 const sponsorLogo = loc => { const x=sponsorFor(loc); return x?`<span class="splogo"><img src="${x.logo}" width="522" height="136" alt="Tonight's sponsor: ${x.name}"></span>`:"" };
+// Shown after a guest signs up: logo plus contact info. The website opens in a new tab so guests keep their spot page open.
+const sponsorCard = loc => { const x=sponsorFor(loc); return x?`<div class="spcard"><span class="eyebrow">Tonight's sponsor</span>
+  <img src="${x.logo}" width="522" height="136" alt="${x.name}">
+  <a class="spphone" href="tel:+1${x.phone.replace(/\D/g,"")}">${x.phone}</a>
+  <a class="spsite" href="${x.siteUrl}" target="_blank" rel="noopener">${x.site}</a>
+  <span class="muted">${x.contact}</span></div>`:"" };
 // Rotating tips on the waiting screen. Edit this list to change them.
 const TIPS = [
   {h:"Keep mic as close to your mouth as possible so we can hear your uniquely beautiful voice."},
@@ -555,6 +563,7 @@ function vTicket(){
   ${offer?`<div class="offer"><div class="row"><button class="btn ghost" id="mvno">No thanks</button><button class="btn" id="mvyes">Yes, move me</button></div><p class="muted" id="mverr" role="alert"></p></div>`:""}
   ${me&&me.moved&&me.status==="waiting"?`<div class="status ok"><span><b>You moved up to Set ${me.set}.</b> You're in the first few singers.</span></div>`:""}
   ${me&&me.status==="waiting"?skipBlock(me,ix):""}
+  ${me?sponsorCard(S.loc):""}
   ${me&&me.status==="waiting"?tipCard():""}
   ${me&&me.status==="pending"&&me.repeatReq?.square?`<div class="row">${me.payUrl?`<a class="btn" href="${esc(me.payUrl)}">Finish paying</a>`:""}<button class="btn ghost" id="paychk">Check again</button></div><button class="linkbtn" id="paycx">Cancel and pick a different song</button>`:""}
   ${me&&me.repeatPaid&&me.status==="waiting"?`<div class="status ok"><span><b>Payment confirmed.</b> Thanks for the tip! You're in line to sing it.</span></div>`:""}
