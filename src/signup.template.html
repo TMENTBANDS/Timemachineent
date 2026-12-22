@@ -47,6 +47,10 @@ a.btn{display:block;text-decoration:none}
 .status.ok{border-color:var(--ok)}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:.85rem;color:var(--muted);font-weight:600}
+.topbar.withsp{flex-wrap:nowrap}.topbar.withsp .pill,.topbar.withsp .linkbtn{white-space:nowrap}
+.topbar.withsp{gap:8px}.splogo{flex:0 1 118px;min-width:74px;display:flex}.splogo img{display:block;width:100%;height:auto}
+@media (max-width:440px){.topbar.withsp .tn{display:none}.topbar.withsp .pill{padding:5px 9px;font-size:.78rem;gap:5px}.topbar.withsp .linkbtn{font-size:.85rem}}
+@media (max-width:355px){.topbar.withsp{flex-wrap:wrap}}
 .pill::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
 .search{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-direction:column;gap:10px}
 .search input{width:100%;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-size:1.05rem}
@@ -127,6 +131,12 @@ const VENUES = {
   frisco:{name:"Sidecar Frisco", addr:"6770 Winning Dr, Frisco", lat:33.1077444, lng:-96.8270188}
 };
 const API = "/api/lbk/";
+// Sponsors. Each shows only at its location, up to the end of its last night (6 am the next morning).
+const SPONSORS = [
+  {loc:"frisco", until:"2026-12-24T06:00:00-06:00", name:"MK Injury Attorneys, PLLC", logo:"/mk-injury-logo.webp"}
+];
+const sponsorFor = loc => SPONSORS.find(x=>x.loc===loc && Date.now()<Date.parse(x.until));
+const sponsorLogo = loc => { const x=sponsorFor(loc); return x?`<span class="splogo"><img src="${x.logo}" width="522" height="136" alt="Tonight's sponsor: ${x.name}"></span>`:"" };
 // Rotating tips on the waiting screen. Edit this list to change them.
 const TIPS = [
   {h:"Keep mic as close to your mouth as possible so we can hear your uniquely beautiful voice."},
@@ -268,7 +278,7 @@ const mineBox=()=>{ const e=mineActive()&&S.mine?S.entries.find(x=>x.id===S.mine
   return `<div id="minebox">${e&&e.status==="offered"?`<button class="btn" id="myspot2" style="width:100%">Set ${e.set} ended: move to Set ${e.offeredFor}?</button>`:mineActive()?`<button class="btn" id="myspot2" style="width:100%">← Back to my spot in line</button>`:""}</div>` };
 function bindMine(){ const m=$("#myspot2"); if(m) m.onclick=()=>{ go("ticket"); refresh(); poll(5000) } }
 function vSongs(){
-  return `<div class="topbar"><span class="pill">${VENUES[S.loc].name} · tonight</span><button class="linkbtn" id="back">Change location</button></div>
+  return `<div class="topbar${sponsorFor(S.loc)?" withsp":""}"><span class="pill">${VENUES[S.loc].name}<span class="tn"> · tonight</span></span>${sponsorLogo(S.loc)}<button class="linkbtn" id="back">Change location</button></div>
   ${mineBox()}
   <h2>Find <span class="grad">your song</span></h2>
   <div class="search"><input id="q" type="search" placeholder="Search songs or artists" autocomplete="off" value="${esc(S.q)}" aria-label="Search songs or artists">
