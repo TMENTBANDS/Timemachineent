@@ -165,8 +165,11 @@ const SET_TIMES = {1:"8:30–9:30", 2:"10:00–11:00", 3:"11:30–12:30"};
 // Place within a set: the first 10 (not counting skips) are singers, the rest are backups.
 // Sets 2 and 3: someone who already sang tonight signs up in their own group and never takes a new singer's spot.
 const iAmAgain=()=>!!(S.sheet&&S.sheet.set>=2&&(S.sungTonight||0)>0);
-const canSignUp=()=>!!(S.sheet&&(iAmAgain()?S.sheet.againOpen:S.sheet.accepting));
-const backupNext=()=>!!(S.sheet&&S.sheet.count>=S.sheet.singers&&!iAmAgain());
+const fullStandby=()=>!!(S.sheet&&!iAmAgain()&&S.sheet.full&&S.sheet.againOpen); // set is full: new people join standby
+const standbyNext=()=>iAmAgain()||fullStandby();
+const canSignUp=()=>!!(S.sheet&&(iAmAgain()?S.sheet.againOpen:(S.sheet.accepting||fullStandby())));
+const backupNext=()=>!!(S.sheet&&S.sheet.count>=S.sheet.singers&&!standbyNext());
+const skipLine=()=>pay().on?` Want to go sooner? <b>Tip $${pay().fee} to skip to the front</b> once you're on the list.`:"";
 function placeOf(e){
   if(e.again) return {singer:true,spot:null,again:true}; // already sang tonight: own group, no spot number
   if(e.jumped) return {singer:true,spot:null,jumped:true}; // paid skips don't use one of the singer spots
@@ -185,8 +188,11 @@ function nextSetLine(set){
 function sheetMsg(sh){
   if(!sh) return "";
   if(sh===S.sheet&&iAmAgain()){
-    if(sh.againOpen) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}) <b>as a standby</b>. You've already sung tonight, so we let new singers go first, then call standby singers in order.`;
-    if(sh.open) return `Set ${sh.set}'s standby spots for people who already sang tonight are full.${sh.next?` The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>.`:" Thanks for singing with us tonight!"}`;
+    if(sh.againOpen) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}) <b>as a standby</b>. You've already sung tonight, so we let new singers go first, then call standby singers in order.${skipLine()}`;
+  }
+  if(sh===S.sheet&&fullStandby()){
+    return `<b>Set ${sh.set} is full</b>, but you can still get on the <b>standby list</b>. Standby singers are called after everyone with a spot.${skipLine()}`;
+    if(sh.open) return `Set ${sh.set}'s standby list is full.${sh.next?` The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>.`:" Thanks for singing with us tonight!"}`;
   }
   if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s ${sh.singers} singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the ${sh.singers} can't. ${nextSetLine(sh.set)}`;
   if(sh.accepting) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}). ${sh.singers-sh.count} of ${sh.singers} singer spots left.`;
@@ -338,7 +344,8 @@ function openSignup(r){
   if(alreadyInLine()) return;
   const el=sheet(`<form id="f"><span class="eyebrow">Sign up to sing</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
-    ${iAmAgain()?`<div class="status"><span><b>You'll be on the list as a standby.</b> You've already sung tonight, so new singers go first, then standby singers in order.</span></div>`:""}
+    ${iAmAgain()?`<div class="status"><span><b>You'll be on the list as a standby.</b> You've already sung tonight, so new singers go first, then standby singers in order.${skipLine()}</span></div>`
+      :fullStandby()?`<div class="status"><span><b>Set ${S.sheet.set} is full, so you'll be on the standby list.</b> Standby singers are called after everyone with a spot.${skipLine()}</span></div>`:""}
     ${backupNext()?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the ${S.sheet.singers} can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     ${backupNext()
@@ -563,10 +570,12 @@ function vTicket(){
     line=S.sheet.accepting?`Set ${me.set} is wrapping up and a spot didn't open for you. <b>Set ${S.sheet.set} sign-up is open now</b>, so sign up again to get a spot!`:`A spot didn't open for you in Set ${me.set}. ${sheetMsg(S.sheet)}`;
     backupMoved=true}
   else if(pl&&!pl.singer){eyebrow+=` · Set ${me.set}`;big="BACKUP";line=`<b>You're a just-in-case backup</b> for Set ${me.set}. You'll only sing if one of the ${S.sheet?.singers||10} singers can't. ${nextSetLine(me.set)}`}
-  else if(ix===0){big="NOW";line="You're up now! Head to the stage."}
-  else if(ix===1){big="2ND";line="You're next! Get close to the stage."}
-  else if(ix===2){big="3RD";line="You're 3rd in line. Start heading toward the stage."}
-  else if(me.again){eyebrow+=` · Set ${me.set} · Standby`;big="STANDBY";line=`<b>You're on the list for Set ${me.set} as a standby.</b> Since you've already sung tonight, we let new singers go first, then call standby singers in order. Keep this page open. It will tell you when you're 3rd in line.`}
+  // Sets 2 and 3 don't show "up now / next / 3rd" screens (the order changes as new singers go first); listen for your name.
+  else if(me.set===1&&!me.again&&ix===0){big="NOW";line="You're up now! Head to the stage."}
+  else if(me.set===1&&!me.again&&ix===1){big="2ND";line="You're next! Get close to the stage."}
+  else if(me.set===1&&!me.again&&ix===2){big="3RD";line="You're 3rd in line. Start heading toward the stage."}
+  else if(me.again){eyebrow+=` · Set ${me.set} · Standby`;big="STANDBY";line=`<b>You're on the list for Set ${me.set} as a standby.</b> ${me.standby?"The set was full when you signed up, so you'll be called after everyone with a spot.":"Since you've already sung tonight, we let new singers go first, then call standby singers in order."} Listen for the host to call your name.${me.jumped||me.skipReq?"":skipLine().replace(" once you're on the list","")}`}
+  else if(me.set>=2){eyebrow+=` · Set ${me.set} · ${SET_TIMES[me.set]}`;big="✓";line=`You're on the list for Set ${me.set}! Listen for the host to call your name.`}
   else {eyebrow+=` · Set ${me.set} · ${SET_TIMES[me.set]}`;big="✓";line=`You're on the list for Set ${me.set}! Keep this page open. It will tell you when you're 3rd in line.`}
   return `${brand}<span class="eyebrow">${eyebrow}</span>
   <div class="ticket"><div class="num grad">${big}</div><p style="font-size:1.1rem">${line}</p>
@@ -578,7 +587,7 @@ function vTicket(){
   ${me&&me.status==="waiting"?tipCard():""}
   ${me&&me.status==="pending"&&me.repeatReq?.square?`<div class="row">${me.payUrl?`<a class="btn" href="${esc(me.payUrl)}">Finish paying</a>`:""}<button class="btn ghost" id="paychk">Check again</button></div><button class="linkbtn" id="paycx">Cancel and pick a different song</button>`:""}
   ${me&&me.repeatPaid&&me.status==="waiting"?`<div class="status ok"><span><b>Payment confirmed.</b> Thanks for the tip! You're in line to sing it.</span></div>`:""}
-  ${S.lastErr?`<p class="note">${esc(S.lastErr)}</p>`:(me&&me.status==="waiting"&&ix>2?"":`<p class="muted" style="text-align:center">This updates on its own. Keep this page open.</p>`)}
+  ${S.lastErr?`<p class="note">${esc(S.lastErr)}</p>`:(me&&me.status==="waiting"&&(ix>2||me.set>=2||me.again)?"":`<p class="muted" style="text-align:center">This updates on its own. Keep this page open.</p>`)}
   ${backupMoved&&S.sheet.accepting?`<button class="btn" id="more">Sign up for Set ${S.sheet.set}</button>`:`<button class="btn ghost" id="more">Browse the songbook</button>`}
   ${me&&(me.status==="waiting"||me.status==="pending")?`<button class="btn ghost" id="leave">I'm leaving: remove me from the list</button>`:""}`;
 }
