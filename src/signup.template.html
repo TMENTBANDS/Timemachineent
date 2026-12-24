@@ -185,8 +185,8 @@ function nextSetLine(set){
 function sheetMsg(sh){
   if(!sh) return "";
   if(sh===S.sheet&&iAmAgain()){
-    if(sh.againOpen) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}). You've already sung tonight, so you won't take a spot from new singers. New singers go first, then everyone singing again.`;
-    if(sh.open) return `Set ${sh.set}'s spots for people who already sang tonight are full.${sh.next?` The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>.`:" Thanks for singing with us tonight!"}`;
+    if(sh.againOpen) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}) <b>as a standby</b>. You've already sung tonight, so we let new singers go first, then call standby singers in order.`;
+    if(sh.open) return `Set ${sh.set}'s standby spots for people who already sang tonight are full.${sh.next?` The <b>Set ${sh.next}</b> sign-up opens around <b>${sh.nextAt}</b>.`:" Thanks for singing with us tonight!"}`;
   }
   if(sh.accepting && sh.count>=sh.singers) return `Set ${sh.set}'s ${sh.singers} singer spots are full. <b>${sh.perSet-sh.count} just-in-case backup spot${sh.perSet-sh.count===1?"":"s"} left.</b> Backups only sing if one of the ${sh.singers} can't. ${nextSetLine(sh.set)}`;
   if(sh.accepting) return `Signing up for <b>Set ${sh.set}</b> (${SET_TIMES[sh.set]}). ${sh.singers-sh.count} of ${sh.singers} singer spots left.`;
@@ -338,6 +338,7 @@ function openSignup(r){
   if(alreadyInLine()) return;
   const el=sheet(`<form id="f"><span class="eyebrow">Sign up to sing</span>
     <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
+    ${iAmAgain()?`<div class="status"><span><b>You'll be on the list as a standby.</b> You've already sung tonight, so new singers go first, then standby singers in order.</span></div>`:""}
     ${backupNext()?`<div class="status bad"><span><b>Heads up: this is a just-in-case spot.</b> Set ${S.sheet.set}'s ${S.sheet.singers} singer spots are full, so this would be a backup spot. You'll only sing if one of the ${S.sheet.singers} can't. ${nextSetLine(S.sheet.set)}</span></div>`:""}
     <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
     ${backupNext()
@@ -565,6 +566,7 @@ function vTicket(){
   else if(ix===0){big="NOW";line="You're up now! Head to the stage."}
   else if(ix===1){big="2ND";line="You're next! Get close to the stage."}
   else if(ix===2){big="3RD";line="You're 3rd in line. Start heading toward the stage."}
+  else if(me.again){eyebrow+=` · Set ${me.set} · Standby`;big="STANDBY";line=`<b>You're on the list for Set ${me.set} as a standby.</b> Since you've already sung tonight, we let new singers go first, then call standby singers in order. Keep this page open. It will tell you when you're 3rd in line.`}
   else {eyebrow+=` · Set ${me.set} · ${SET_TIMES[me.set]}`;big="✓";line=`You're on the list for Set ${me.set}! Keep this page open. It will tell you when you're 3rd in line.`}
   return `${brand}<span class="eyebrow">${eyebrow}</span>
   <div class="ticket"><div class="num grad">${big}</div><p style="font-size:1.1rem">${line}</p>
@@ -704,7 +706,7 @@ function vHost(){
   const singersWaiting=act.filter(r=>r.status==="waiting"&&placeOf(r)?.singer);
   const item=(r,i,list)=>{ const pl=placeOf(r)||{singer:true,spot:i+1}, g=singersWaiting.indexOf(r);
     return `<li class="${g===0?"now":""}${r.vip?" vip":""}"><span class="pos">${pl.vip?"VIP":pl.moved?"↑":pl.jumped?"$":pl.again?"↺":pl.singer?pl.spot:"B"+pl.spot}</span>
-    <span class="who">${esc(r.name)}${(r.skipReq&&!r.jumped)||r.status==="pending"?'<span class="tag unpaidtag">Not paid yet</span>':""}<span class="tag ${r.sung?"deck":"done"}" title="Songs sung tonight">${r.sung?`Sung ${r.sung}×`:"1st song"}</span>${g===0?'<span class="tag">Now</span>':g===1?'<span class="tag deck">On deck</span>':""}${pl.vip?`<span class="tag vip">VIP${r.addedBy?" · "+esc(r.addedBy):""}</span>`:pl.moved?`<span class="tag moved">Moved up from Set ${r.movedFrom||r.set-1}</span>`:pl.jumped?`<span class="tag done">Paid skip${r.payVia==="Cash"?" · cash":""}</span>`:pl.again?`<span class="tag moved">Singing again</span>`:pl.singer?"":'<span class="tag deck">Backup</span>'}${r.repeatPaid?`<span class="tag done">Repeat song${r.payVia==="Cash"?" · cash":""}</span>`:r.status==="pending"?'<span class="tag">Repeat · paying</span>':""}${r.override?`<span class="tag deck">Put back by ${esc(r.override)}</span>`:""}</span>
+    <span class="who">${esc(r.name)}${(r.skipReq&&!r.jumped)||r.status==="pending"?'<span class="tag unpaidtag">Not paid yet</span>':""}<span class="tag ${r.sung?"deck":"done"}" title="Songs sung tonight">${r.sung?`Sung ${r.sung}×`:"1st song"}</span>${g===0?'<span class="tag">Now</span>':g===1?'<span class="tag deck">On deck</span>':""}${pl.vip?`<span class="tag vip">VIP${r.addedBy?" · "+esc(r.addedBy):""}</span>`:pl.moved?`<span class="tag moved">Moved up from Set ${r.movedFrom||r.set-1}</span>`:pl.jumped?`<span class="tag done">Paid skip${r.payVia==="Cash"?" · cash":""}</span>`:pl.again?`<span class="tag moved">Standby · sang already</span>`:pl.singer?"":'<span class="tag deck">Backup</span>'}${r.repeatPaid?`<span class="tag done">Repeat song${r.payVia==="Cash"?" · cash":""}</span>`:r.status==="pending"?'<span class="tag">Repeat · paying</span>':""}${r.override?`<span class="tag deck">Put back by ${esc(r.override)}</span>`:""}</span>
     <span class="what">${esc(r.song)}${r.artist?` · ${esc(r.artist)}`:""} <span class="a">· ${fmtTime(r.at)}</span></span>
     ${r.skipReq&&r.skipReq.square?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} started a $${pay().fee} Square payment to skip (${fmtTime(r.skipReq.at)}). They move up by themselves once Square confirms it. Nobody can move them up before that.</span><div class="row"><button class="btn small ghost" data-a="nopay" data-id="${r.id}">Cancel skip request</button></div></div></div>`
     :r.skipReq&&r.skipReq.method==="Cash"?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> 💵 ${esc(r.name)} wants to pay $${pay().fee} cash to skip to next (${fmtTime(r.skipReq.at)}). Only confirm once the cash is in your hand.</span><div class="row"><button class="btn small" data-a="jump" data-cash="1" data-confirm="Tap again: I have the $${pay().fee} cash" data-id="${r.id}">Got the cash, move to next</button><button class="btn small ghost" data-a="nopay" data-id="${r.id}">Not paid</button></div></div></div>`

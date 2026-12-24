@@ -300,7 +300,7 @@ async function doSignup(cfg, body, opts) {
     const isAgain = sh.set >= 2 && sungBefore > 0;
     if (isAgain ? !sh.againOpen : !sh.accepting) {
       let msg;
-      if (isAgain && sh.open) msg = "Set " + sh.set + "'s spots for people who already sang tonight are full." + (sh.next ? " The Set " + sh.next + " sign-up opens around " + sh.nextAt + "." : " Thanks for singing with us tonight!");
+      if (isAgain && sh.open) msg = "Set " + sh.set + "'s standby spots for people who already sang tonight are full." + (sh.next ? " The Set " + sh.next + " sign-up opens around " + sh.nextAt + "." : " Thanks for singing with us tonight!");
       else if (sh.set === 1 && sh.auto && !sh.open) msg = "Sign-ups for Set 1 open at 8:15 pm.";
       else if (sh.next) msg = "Set " + sh.set + " is full. The Set " + sh.next + " sign-up opens around " + sh.nextAt + ".";
       else msg = "Tonight's sign-ups are full. Thanks for coming out!";
