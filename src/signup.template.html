@@ -248,7 +248,9 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) refresh(
 
 const bind = {};
 function go(v){ S.view=v; render(); }
-function render(){
+function render(force){
+  // Don't redraw the host screen while a "Tap again" confirm button is waiting for its second tap (the auto-refresh used to reset it).
+  if(!force&&S.view==="host"&&document.querySelector('[data-armed="1"]')) return;
   const views={venues:vVenues,songs:vSongs,ticket:vTicket,login:vLogin,setup:vSetup,hostloc:vHostLoc,host:vHost,manage:vManage};
   const keepScroll = (S.view==="host"||S.view==="ticket");
   const y = window.scrollY;
@@ -818,7 +820,8 @@ bind.host=()=>{
   };
   // Confirming money takes two taps, so nobody moves up by accident.
   $$("[data-a]").forEach(b=>b.onclick=()=>{
-    if(b.dataset.confirm&&b.dataset.armed!=="1"){ b.dataset.armed="1"; b.textContent=b.dataset.confirm; b.style.background="var(--warn)"; b.style.color="#1a0505"; setTimeout(()=>{ if(b.isConnected&&b.dataset.armed==="1") render() },6000); return }
+    if(b.dataset.confirm&&b.dataset.armed!=="1"){ b.dataset.armed="1"; b.textContent=b.dataset.confirm; b.style.background="var(--warn)"; b.style.color="#1a0505"; setTimeout(()=>{ if(b.isConnected&&b.dataset.armed==="1"){ b.dataset.armed="0"; render(true) } },6000); return }
+    b.dataset.armed="0";
     run("host",{id:b.dataset.id,action:b.dataset.a,cash:b.dataset.cash==="1"}) });
   $$("[data-sheet]").forEach(b=>b.onclick=()=>run("sheet",{op:b.dataset.sheet}));
   const es=$("#endset"); if(es) es.onclick=()=>openEndSet(+es.dataset.set,run);
