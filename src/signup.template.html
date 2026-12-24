@@ -175,12 +175,13 @@ function placeOf(e){
   if(e.jumped) return {singer:true,spot:null,jumped:true}; // paid skips don't use one of the singer spots
   if(e.vip) return {singer:true,spot:null,vip:true};       // VIPs a host added are bonus spots too
   if(e.moved) return {singer:true,spot:null,moved:true};   // so are backups who moved up from the set before
+  if(e.hostMoved) return {singer:true,spot:null,hostMoved:true}; // and singers a host moved to a later set
   const inSet=S.entries.filter(x=>x.set===e.set&&x.status!=="skipped"&&!bonusOf(x)).sort((a,b)=>a.pos-b.pos);
   const i=inSet.findIndex(x=>x.id===e.id), n=S.sheet?.singers||10;
   return i<0?null:(i<n?{singer:true,spot:i+1}:{singer:false,spot:i-n+1});
 }
 const byOrder=(a,b)=>(a.set-b.set)||(a.pos-b.pos);
-const bonusOf=x=>!!(x.jumped||x.vip||x.moved||x.again);
+const bonusOf=x=>!!(x.jumped||x.vip||x.moved||x.hostMoved||x.again);
 function nextSetLine(set){
   const nx={1:"Set 2 sign-up opens around 9:30",2:"Set 3 sign-up opens around 11:30"}[set];
   return nx?`If Set ${set} ends before you're called, this page will ask if you want to move to the first 5 singers of Set ${set+1}.`:`Set 3 is the last set of the night, so if a spot doesn't open up, we'll catch you next Wednesday!`;
@@ -581,6 +582,7 @@ function vTicket(){
   <div class="ticket"><div class="num grad">${big}</div><p style="font-size:1.1rem">${line}</p>
   ${me?`<p class="song">${esc(me.song)}</p><p class="a">${esc(me.artist)} · for ${esc(me.name)}</p>`:""}</div>
   ${offer?`<div class="offer"><div class="row"><button class="btn ghost" id="mvno">No thanks</button><button class="btn" id="mvyes">Yes, move me</button></div><p class="muted" id="mverr" role="alert"></p></div>`:""}
+  ${me&&me.hostMoved&&me.status==="waiting"?`<div class="status"><span><b>The host moved you to Set ${me.set}.</b> You're still on the list. Listen for your name.</span></div>`:""}
   ${me&&me.moved&&me.status==="waiting"?`<div class="status ok"><span><b>You moved up to Set ${me.set}.</b> You're in the first few singers.</span></div>`:""}
   ${me&&me.status==="waiting"?skipBlock(me,ix):""}
   ${me?sponsorCard(S.loc):""}
@@ -714,8 +716,8 @@ function vHost(){
   const stageSet=(act.filter(r=>r.status==="waiting").map(r=>r.set).sort((a,b)=>a-b)[0])||(sh?sh.set:1);
   const singersWaiting=act.filter(r=>r.status==="waiting"&&placeOf(r)?.singer);
   const item=(r,i,list)=>{ const pl=placeOf(r)||{singer:true,spot:i+1}, g=singersWaiting.indexOf(r);
-    return `<li class="${g===0?"now":""}${r.vip?" vip":""}"><span class="pos">${pl.vip?"VIP":pl.moved?"↑":pl.jumped?"$":pl.again?"↺":pl.singer?pl.spot:"B"+pl.spot}</span>
-    <span class="who">${esc(r.name)}${(r.skipReq&&!r.jumped)||r.status==="pending"?'<span class="tag unpaidtag">Not paid yet</span>':""}<span class="tag ${r.sung?"deck":"done"}" title="Songs sung tonight">${r.sung?`Sung ${r.sung}×`:"1st song"}</span>${g===0?'<span class="tag">Now</span>':g===1?'<span class="tag deck">On deck</span>':""}${pl.vip?`<span class="tag vip">VIP${r.addedBy?" · "+esc(r.addedBy):""}</span>`:pl.moved?`<span class="tag moved">Moved up from Set ${r.movedFrom||r.set-1}</span>`:pl.jumped?`<span class="tag done">Paid skip${r.payVia==="Cash"?" · cash":""}</span>`:pl.again?`<span class="tag moved">Standby · sang already</span>`:pl.singer?"":'<span class="tag deck">Backup</span>'}${r.repeatPaid?`<span class="tag done">Repeat song${r.payVia==="Cash"?" · cash":""}</span>`:r.status==="pending"?'<span class="tag">Repeat · paying</span>':""}${r.override?`<span class="tag deck">Put back by ${esc(r.override)}</span>`:""}</span>
+    return `<li class="${g===0?"now":""}${r.vip?" vip":""}"><span class="pos">${pl.vip?"VIP":pl.moved?"↑":pl.hostMoved?"→":pl.jumped?"$":pl.again?"↺":pl.singer?pl.spot:"B"+pl.spot}</span>
+    <span class="who">${esc(r.name)}${(r.skipReq&&!r.jumped)||r.status==="pending"?'<span class="tag unpaidtag">Not paid yet</span>':""}<span class="tag ${r.sung?"deck":"done"}" title="Songs sung tonight">${r.sung?`Sung ${r.sung}×`:"1st song"}</span>${g===0?'<span class="tag">Now</span>':g===1?'<span class="tag deck">On deck</span>':""}${pl.vip?`<span class="tag vip">VIP${r.addedBy?" · "+esc(r.addedBy):""}</span>`:pl.moved?`<span class="tag moved">Moved up from Set ${r.movedFrom||r.set-1}</span>`:pl.jumped?`<span class="tag done">Paid skip${r.payVia==="Cash"?" · cash":""}</span>`:pl.hostMoved?`<span class="tag moved">Moved from Set ${r.hostMoved.from}${r.hostMoved.by?" by "+esc(r.hostMoved.by):""}</span>`:pl.again?`<span class="tag moved">Standby${r.standby?"":" · sang already"}</span>`:pl.singer?"":'<span class="tag deck">Backup</span>'}${r.repeatPaid?`<span class="tag done">Repeat song${r.payVia==="Cash"?" · cash":""}</span>`:r.status==="pending"?'<span class="tag">Repeat · paying</span>':""}${r.override?`<span class="tag deck">Put back by ${esc(r.override)}</span>`:""}</span>
     <span class="what">${esc(r.song)}${r.artist?` · ${esc(r.artist)}`:""} <span class="a">· ${fmtTime(r.at)}</span></span>
     ${r.skipReq&&r.skipReq.square?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} started a $${pay().fee} Square payment to skip (${fmtTime(r.skipReq.at)}). They move up by themselves once Square confirms it. Nobody can move them up before that.</span><div class="row"><button class="btn small ghost" data-a="nopay" data-id="${r.id}">Cancel skip request</button></div></div></div>`
     :r.skipReq&&r.skipReq.method==="Cash"?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> 💵 ${esc(r.name)} wants to pay $${pay().fee} cash to skip to next (${fmtTime(r.skipReq.at)}). Only confirm once the cash is in your hand.</span><div class="row"><button class="btn small" data-a="jump" data-cash="1" data-confirm="Tap again: I have the $${pay().fee} cash" data-id="${r.id}">Got the cash, move to next</button><button class="btn small ghost" data-a="nopay" data-id="${r.id}">Not paid</button></div></div></div>`
@@ -726,7 +728,7 @@ function vHost(){
     <div class="acts"><button class="btn small" data-a="done" data-id="${r.id}">Sang it</button>
     <button class="btn small ghost" data-a="up" data-id="${r.id}" ${i===0||(r.skipReq&&!r.jumped)?"disabled":""} aria-label="Move ${esc(r.name)} up">↑</button>
     <button class="btn small ghost" data-a="down" data-id="${r.id}" ${i===list.length-1?"disabled":""} aria-label="Move ${esc(r.name)} down">↓</button>
-    <button class="btn small ghost" data-a="skip" data-id="${r.id}">Skip</button></div>`}</li>`; };
+    <button class="btn small ghost" data-a="skip" data-id="${r.id}">Skip</button>${r.set>=2&&r.set<3&&!r.jumped?`<button class="btn small ghost" data-a="nextset" data-id="${r.id}">Move to Set ${r.set+1}</button>`:""}</div>`}</li>`; };
   const sets=[1,2,3].filter(s=>all.some(r=>r.set===s)||(sh&&s<=sh.set));
   const setBlock=s=>{ const w=act.filter(r=>r.set===s), kept=all.filter(r=>r.set===s&&r.status!=="skipped"&&!bonusOf(r)).length, n=sh?.singers||10;
     const vips=w.filter(r=>r.vip).length, movers=w.filter(r=>r.moved).length;

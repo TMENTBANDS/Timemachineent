@@ -124,7 +124,7 @@ function chicagoMinutes() {
 const entrySet = (e) => e.set || 1;
 // Bonus spots don't use one of a set's singer or backup spots: paid skips, VIPs a host added,
 // and backups who moved up from the set before.
-const bonus = (e) => !!(e.jumped || e.vip || e.moved);
+const bonus = (e) => !!(e.jumped || e.vip || e.moved || e.hostMoved); // hostMoved: a host moved them to a later set
 // Standby: in Sets 2 and 3, people who already sang tonight; in any set, new people who signed up after it was full.
 // Standby singers go after everyone with a spot and never use one of the 10 + 2 spots.
 const again = (e) => !bonus(e) && (!!e.standby || (entrySet(e) >= 2 && (e.sungBefore || 0) > 0));
@@ -146,7 +146,7 @@ const nightPath = (loc) => "night/" + loc + "/" + nightKey();
 // status "pending" = a $20 repeat-song sign-up waiting for a host to confirm the payment. It holds its spot but isn't in line yet.
 const publicEntry = (e) => ({ id: e.id, name: e.name, song: e.song, artist: e.artist, status: e.status, set: entrySet(e), pos: e.pos, at: e.at, by: e.by, doneAt: e.doneAt, reopened: !!e.reopened,
   vip: !!e.vip, addedBy: e.addedBy || null, moved: !!e.moved, movedFrom: e.movedFrom || null, offeredFor: e.offeredFor || null, declined: !!e.declined,
-  jumped: !!e.jumped, again: again(e), standby: !!e.standby, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
+  jumped: !!e.jumped, again: again(e), standby: !!e.standby, hostMoved: e.hostMoved || null, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
   repeat: !!e.repeat, repeatReq: reqView(e.repeatReq), repeatPaid: !!e.repeatPaid, repeatDenied: !!e.repeatDenied, repeatFee: e.repeatFee || null,
   payVia: e.repeatVia || e.paidVia || null, override: e.override || null,
   payExpired: !!e.payExpired, payCancelled: !!e.payCancelled, left: !!e.left, payUrl: (sqOf(e) && sqOf(e).url) || null });
@@ -579,6 +579,18 @@ export default async (req) => {
         const stamp = { by: me.name, doneAt: new Date().toISOString() };
         if (body.action === "done") Object.assign(e, { status: "done" }, stamp);
         else if (body.action === "skip") Object.assign(e, { status: "skipped" }, stamp);
+        else if (body.action === "nextset") {
+          // Host moves a waiting singer to the next set. They go after that set's singers with a spot, ahead of standby,
+          // and don't use one of its 10 + 2 spots.
+          if (e.status !== "waiting") return { __error: e.name + " isn't waiting in line.", status: 409 };
+          const from = entrySet(e), to = from + 1;
+          if (to > LAST_SET) return { __error: "Set " + LAST_SET + " is the last set tonight.", status: 400 };
+          const inTo = d.entries.filter((x) => x.id !== e.id && x.status === "waiting" && entrySet(x) === to).sort((a, b) => a.pos - b.pos);
+          const firstStandby = inTo.find((x) => again(x));
+          const i = firstStandby ? inTo.indexOf(firstStandby) : inTo.length;
+          e.pos = firstStandby ? (i > 0 ? (inTo[i - 1].pos + firstStandby.pos) / 2 : firstStandby.pos - 1) : (inTo.length ? inTo[inTo.length - 1].pos + 1 : Date.now());
+          Object.assign(e, { set: to, hostMoved: { from, by: me.name, at: stamp.doneAt } });
+        }
         else if (body.action === "reopen") {
           // Host puts a song back in rotation for tonight: anyone can pick it again without the repeat-song tip.
           // The next person who picks it takes it again as usual.
