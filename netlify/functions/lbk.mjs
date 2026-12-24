@@ -135,7 +135,7 @@ function sheetStatus(d, cfg) {
 }
 const nightPath = (loc) => "night/" + loc + "/" + nightKey();
 // status "pending" = a $20 repeat-song sign-up waiting for a host to confirm the payment. It holds its spot but isn't in line yet.
-const publicEntry = (e) => ({ id: e.id, name: e.name, song: e.song, artist: e.artist, status: e.status, set: entrySet(e), pos: e.pos, at: e.at, by: e.by, doneAt: e.doneAt,
+const publicEntry = (e) => ({ id: e.id, name: e.name, song: e.song, artist: e.artist, status: e.status, set: entrySet(e), pos: e.pos, at: e.at, by: e.by, doneAt: e.doneAt, reopened: !!e.reopened,
   vip: !!e.vip, addedBy: e.addedBy || null, moved: !!e.moved, movedFrom: e.movedFrom || null, offeredFor: e.offeredFor || null, declined: !!e.declined,
   jumped: !!e.jumped, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
   repeat: !!e.repeat, repeatReq: reqView(e.repeatReq), repeatPaid: !!e.repeatPaid, repeatDenied: !!e.repeatDenied, repeatFee: e.repeatFee || null,
@@ -306,7 +306,7 @@ async function doSignup(cfg, body, opts) {
       delete old.offeredFor; delete old.offeredAt;
     }
     const key = songKey(song, artist);
-    const taken = d.entries.find((e) => e.status !== "skipped" && songKey(e.song, e.artist) === key); // skipped songs open back up
+    const taken = d.entries.find((e) => e.status !== "skipped" && !e.reopened && songKey(e.song, e.artist) === key); // skipped songs, and songs a host reopened, open back up
     if (taken && !repeat) return { __error: "Someone already picked " + song + " tonight. Please choose another song.", status: 409, taken: true };
     const mine = d.entries.find((e) => e.device === device && active(e));
     if (mine) return { __error: "You're already in line with " + mine.song + ". Once you've sung, you can sign up again.", status: 409, id: mine.id };
@@ -564,6 +564,12 @@ export default async (req) => {
         const stamp = { by: me.name, doneAt: new Date().toISOString() };
         if (body.action === "done") Object.assign(e, { status: "done" }, stamp);
         else if (body.action === "skip") Object.assign(e, { status: "skipped" }, stamp);
+        else if (body.action === "reopen") {
+          // Host puts a song back in rotation for tonight: anyone can pick it again without the repeat-song tip.
+          // The next person who picks it takes it again as usual.
+          const k = songKey(e.song, e.artist);
+          for (const x of d.entries) if (songKey(x.song, x.artist) === k) { x.reopened = true; x.reopenedBy = me.name; x.reopenedAt = stamp.doneAt; }
+        }
         else if (body.action === "back") {
           // Host override: puts the singer back at the end of the line (skipped, sang, song taken) — but never an unpaid repeat song.
           if (e.status === "waiting") return { ok: true };
