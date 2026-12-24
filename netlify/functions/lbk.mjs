@@ -146,7 +146,7 @@ const nightPath = (loc) => "night/" + loc + "/" + nightKey();
 // status "pending" = a $20 repeat-song sign-up waiting for a host to confirm the payment. It holds its spot but isn't in line yet.
 const publicEntry = (e) => ({ id: e.id, name: e.name, song: e.song, artist: e.artist, status: e.status, set: entrySet(e), pos: e.pos, at: e.at, by: e.by, doneAt: e.doneAt, reopened: !!e.reopened,
   vip: !!e.vip, addedBy: e.addedBy || null, moved: !!e.moved, movedFrom: e.movedFrom || null, offeredFor: e.offeredFor || null, declined: !!e.declined,
-  jumped: !!e.jumped, again: again(e), standby: !!e.standby, hostMoved: e.hostMoved || null, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
+  jumped: !!e.jumped, skipin: !!e.skipin, again: again(e), standby: !!e.standby, hostMoved: e.hostMoved || null, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
   repeat: !!e.repeat, repeatReq: reqView(e.repeatReq), repeatPaid: !!e.repeatPaid, repeatDenied: !!e.repeatDenied, repeatFee: e.repeatFee || null,
   payVia: e.repeatVia || e.paidVia || null, override: e.override || null,
   payExpired: !!e.payExpired, payCancelled: !!e.payCancelled, left: !!e.left, payUrl: (sqOf(e) && sqOf(e).url) || null });
@@ -173,6 +173,7 @@ async function sqCall(square, method, path, body) {
 }
 // The Square checkout waiting on this entry, if any: a pending repeat song, or a skip request.
 function sqOf(e) {
+  if (e.status === "pending" && e.skipin && e.skipReq && e.skipReq.sq) return e.skipReq.sq; // paid to get in when sign-ups were closed/full or the song was taken
   if (e.status === "pending" && e.repeatReq && e.repeatReq.sq) return e.repeatReq.sq;
   if (e.status === "waiting" && !e.jumped && e.skipReq && e.skipReq.sq) return e.skipReq.sq;
   return null;
@@ -232,8 +233,10 @@ async function verifySquare(cfg, loc, n, force) {
       const res = results[e.id], s = res && sqOf(e);
       if (!s || s.orderId !== sqOf(due.find((x) => x.id === e.id)).orderId) continue;
       s.checkedAt = new Date().toISOString();
-      const repeat = e.status === "pending";
-      if (res.paid) {
+      const repeat = e.status === "pending" && !e.skipin;
+      if (res.paid && e.skipin) { e.status = "waiting"; doJump(d, e, "Square", res.via, s.fee); e.squarePaymentId = res.paymentId; }
+      else if (e.skipin) { if (!res.error && Date.now() - Date.parse(s.at) > SQ_EXPIRE_MS) { Object.assign(e, { status: "skipped", payExpired: true, by: "Payment not finished", doneAt: new Date().toISOString() }); delete e.skipReq; } }
+      else if (res.paid) {
         if (repeat) { Object.assign(e, { status: "waiting", repeatPaid: true, repeatVia: res.via, repeatAt: new Date().toISOString(), repeatBy: "Square", repeatFee: s.fee, squarePaymentId: res.paymentId }); delete e.repeatReq; }
         else { doJump(d, e, "Square", res.via, s.fee); e.squarePaymentId = res.paymentId; }
       } else if (!res.error && Date.now() - Date.parse(s.at) > SQ_EXPIRE_MS) {
@@ -288,7 +291,7 @@ async function doSignup(cfg, body, opts) {
   if (!v) return bad("Pick a location first.");
   const name = clean(body.name, 30), song = clean(body.song, 120), artist = clean(body.artist, 120), device = clean(body.device, 64);
   if (!name || !song || !device) return bad("Add your name and pick a song.");
-  const repeat = !!opts.repeat;
+  const repeat = !!opts.repeat, skipin = !!opts.skipin; // skipin: paying $50 to get in and go to the front
   if (repeat && !paymentsView(cfg).on) return bad("Repeat songs aren't available right now. Please choose another song.");
   if (!cfg.testMode) {
     const lat = Number(body.lat), lng = Number(body.lng), acc = Math.min(Number(body.acc) || 0, 200);
@@ -301,7 +304,7 @@ async function doSignup(cfg, body, opts) {
     const sungBefore = d.entries.filter((x) => x.device === device && x.status === "done").length;
     const isAgain = sh.set >= 2 && sungBefore > 0;
     const fullStandby = !isAgain && sh.full && sh.againOpen; // set is full: new people can still join the standby list
-    if (isAgain ? !sh.againOpen : !(sh.accepting || fullStandby)) {
+    if (!skipin && (isAgain ? !sh.againOpen : !(sh.accepting || fullStandby))) {
       let msg;
       if (isAgain && sh.open) msg = "Set " + sh.set + "'s standby list is full." + (sh.next ? " The Set " + sh.next + " sign-up opens around " + sh.nextAt + "." : " Thanks for singing with us tonight!");
       else if (sh.set === 1 && sh.auto && !sh.open) msg = "Sign-ups for Set 1 open at 8:15 pm.";
@@ -320,13 +323,14 @@ async function doSignup(cfg, body, opts) {
     }
     const key = songKey(song, artist);
     const taken = d.entries.find((e) => e.status !== "skipped" && !e.reopened && songKey(e.song, e.artist) === key); // skipped songs, and songs a host reopened, open back up
-    if (taken && !repeat) return { __error: "Someone already picked " + song + " tonight. Please choose another song.", status: 409, taken: true };
+    if (taken && !repeat && !skipin) return { __error: "Someone already picked " + song + " tonight. Please choose another song.", status: 409, taken: true };
     const mine = d.entries.find((e) => e.device === device && active(e));
     if (mine) return { __error: "You're already in line with " + mine.song + ". Once you've sung, you can sign up again.", status: 409, id: mine.id };
     const e = { id: crypto.randomUUID().slice(0, 12), name, song, artist, status: "waiting", set: sh.set, pos: Date.now(), at: new Date().toISOString(), device };
     // Sets 2 and 3: people who haven't sung yet tonight go ahead of people who already have (paid skips are separate and always go first).
     e.sungBefore = sungBefore;
-    if (fullStandby) e.standby = true;
+    if (fullStandby && !skipin) e.standby = true;
+    if (skipin) Object.assign(e, { status: "pending", skipin: true, skipReq: { method: opts.method, at: new Date().toISOString() }, ...(opts.terms ? { skipTerms: opts.terms } : {}) });
     if (sh.set >= 2 && e.sungBefore === 0) {
       const line = d.entries.filter((x) => x.status === "waiting").sort((a, b) => (entrySet(a) - entrySet(b)) || (a.pos - b.pos));
       // Once this set is under way, whoever is up now keeps their turn. During the break nobody is protected yet.
@@ -430,6 +434,17 @@ export default async (req) => {
         });
         if (out.__error) return fail(out.__error, out.status);
         return json({ url: link.url, id: e.id });
+      }
+      if (body.kind === "skipin") {
+        if (!pv.on) return fail("Paid skips aren't available right now. See the host at the stage.");
+        const res = await doSignup(cfg, body, { skipin: true, method: "Square", terms });
+        if (res.error) return json(res.error, res.status);
+        let link; try { link = await createLink(cfg, { entryId: res.out.id, kind: "skip", fee: pv.fee, name: res.name, song: res.song, loc, origin, terms }); }
+        catch (err) { console.error("square link", err.message);
+          await update(nightPath(loc), { entries: [] }, (d) => { d.entries = d.entries.filter((x) => x.id !== res.out.id); return { ok: true }; });
+          return fail("Square couldn't start the payment. Try again, or see the host at the stage.", 502); }
+        await update(nightPath(loc), { entries: [] }, (d) => { const x = d.entries.find((y) => y.id === res.out.id); if (x && x.skipReq) x.skipReq.sq = link; return { ok: true }; });
+        return json({ url: link.url, id: res.out.id });
       }
       if (body.kind === "repeat") {
         const res = await doSignup(cfg, body, { repeat: true, method: "Square", terms });

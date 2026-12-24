@@ -339,8 +339,10 @@ function drawList(){
 function sheet(inner){ const el=document.createElement("div"); el.className="sheet"; el.innerHTML=inner; document.body.appendChild(el); el.onclick=e=>{if(e.target===el)el.remove()}; return el }
 function openSignup(r){
   if(S.sheet && !canSignUp()){
-    const el=sheet(`<form id="f"><span class="eyebrow">Sign-ups are closed</span><p style="font-size:1.1rem">${sheetMsg(S.sheet)}</p><button type="button" class="btn ghost" id="cx">OK</button></form>`);
-    $("#cx").onclick=()=>el.remove(); return;
+    const el=sheet(`<form id="f"><span class="eyebrow">Sign-ups are closed</span><p style="font-size:1.1rem">${sheetMsg(S.sheet)}</p>
+      ${canSkipIn()?`<p>Still want to sing <b>${esc(r.t)}</b>? <b>Tip $${pay().fee} to skip the line</b> and go to the front.</p><button type="button" class="btn" id="skipin">Skip the line · $${pay().fee}</button>`:""}
+      <button type="button" class="btn ghost" id="cx">OK</button></form>`);
+    $("#cx").onclick=()=>el.remove(); const si=$("#skipin"); if(si) si.onclick=()=>{ el.remove(); openSkipIn(r) }; return;
   }
   if(alreadyInLine()) return;
   const el=sheet(`<form id="f"><span class="eyebrow">Sign up to sing</span>
@@ -423,6 +425,24 @@ async function payCash(kind,data,btn,errEl,done){
     done();
   }catch(err){ errEl.textContent=err.error; btn.disabled=false }
 }
+// Pay $50 to get in and go to the front: works when sign-ups are closed or full, or the song was already picked tonight.
+const canSkipIn=()=>!!(pay().on&&pay().square);
+function openSkipIn(r){
+  if(alreadyInLine()) return;
+  const p=pay();
+  const el=sheet(`<form id="f" data-kind="skip"><span class="eyebrow">Skip the line · $${p.fee}</span>
+    <div><div class="t" style="font-size:1.3rem">${esc(r.t)}</div><div class="a">${esc(r.a)}</div></div>
+    <p>Tip the band <b>$${p.fee}</b> and you'll go to the front: you sing right after the current singer. This works even when sign-ups are full or closed, or the song was already picked tonight.</p>
+    <div class="field"><label for="nm">Your name (the host will call it out)</label><input id="nm" maxlength="30" required value="${esc(store.get("lbk-name")||"")}" autocomplete="given-name"></div>
+    ${termsBox("skip")}
+    <button class="btn" id="go">Pay $${p.fee}</button>
+    <p class="muted" style="font-size:.9rem;text-align:center">Pay securely with ${SQ_METHODS}. You'll go to the front as soon as it goes through. Paying with Venmo or cash? See the host at the stage.</p>
+    <button type="button" class="linkbtn" id="cx">Never mind</button>
+    <p class="muted" id="err" role="alert"></p></form>`);
+  $("#cx").onclick=()=>el.remove(); setTimeout(()=>{const n=$("#nm"); if(n&&!n.value) n.focus()},60);
+  $("#f").onsubmit=e=>{ e.preventDefault(); const name=$("#nm").value.trim(); if(!name) return; store.set("lbk-name",name);
+    goPay({kind:"skipin",loc:S.loc,name,song:r.t,artist:r.a,device,...(S.geo||{})},$("#go"),$("#err")) };
+}
 function openRepeatSquare(r){
   const p=pay(), backup=backupNext();
   const el=sheet(`<form id="f" data-kind="repeat"><span class="eyebrow">Sing it again · $${p.repeatFee}</span>
@@ -435,9 +455,11 @@ function openRepeatSquare(r){
     <p class="muted" style="font-size:.9rem;text-align:center">Pay securely with ${SQ_METHODS}. You'll be in line as soon as it goes through.</p>
     ${p.venmo?`<button type="button" class="btn ghost" id="usevenmo">Pay with Venmo instead</button>`:""}
     <button type="button" class="btn ghost" id="usecash">Pay with cash</button>
+    ${canSkipIn()?`<button type="button" class="btn ghost" id="toskip">Or tip $${p.fee} to sing it next</button>`:""}
     <button type="button" class="linkbtn" id="cx">Pick a different song</button>
     <p class="muted" id="err" role="alert"></p></form>`);
   $("#cx").onclick=()=>el.remove(); setTimeout(()=>{const n=$("#nm"); if(n&&!n.value) n.focus()},60);
+  const ts=$("#toskip"); if(ts) ts.onclick=()=>{ const n=$("#nm").value.trim(); if(n) store.set("lbk-name",n); el.remove(); openSkipIn(r) };
   $("#f").onsubmit=e=>{ e.preventDefault(); const name=$("#nm").value.trim(); if(!name) return; store.set("lbk-name",name);
     goPay({kind:"repeat",loc:S.loc,name,song:r.t,artist:r.a,device,...(S.geo||{})},$("#go"),$("#err")) };
   const uv=$("#usevenmo"); if(uv) uv.onclick=()=>{ if(!agreeOk($("#err"))) return; const n=$("#nm").value.trim(); if(n) store.set("lbk-name",n); el.remove(); openRepeat(r,true) };
@@ -563,6 +585,7 @@ function vTicket(){
   else if(me.status==="skipped"&&me.payExpired){big="–";line="Your payment wasn't finished, so we let your spot go. You can pick the song again if it's still open."}
   else if(me.status==="skipped"&&me.repeatDenied){big="–";line=`The host couldn't find your $${me.repeatFee||pay().repeatFee} payment, so you're not in line for this song. See the host at the stage, or pick another song.`}
   else if(me.status==="skipped"){big="–";line="The host skipped your turn. Come see us at the stage."}
+  else if(me.status==="pending"&&me.skipin){big="$";line=`<b>Finishing your $${pay().fee} payment…</b> You'll go to the front as soon as Square confirms it. If you closed the payment page, tap Finish paying.`}
   else if(me.status==="pending"&&me.repeatReq?.square){big="$";line=`<b>Finishing your $${me.repeatFee||pay().repeatFee} payment…</b> Your spot is held. You'll be in line as soon as Square confirms it. If you closed the payment page, tap Finish paying.`}
   else if(me.status==="pending"&&me.repeatReq?.method==="Cash"){big="$";line=`<b>Take $${me.repeatFee||pay().repeatFee} cash to the host at the stage.</b> Your spot is held. You'll be in line as soon as they've got it.`}
   else if(me.status==="pending"&&me.repeatReq?.method==="Venmo"){big="$";line=`<b>Show your Venmo payment to the host at the stage.</b> Your spot is held. You'll be in line as soon as they've seen your $${me.repeatFee||pay().repeatFee} payment.`}
@@ -587,7 +610,7 @@ function vTicket(){
   ${me&&me.status==="waiting"?skipBlock(me,ix):""}
   ${me?sponsorCard(S.loc):""}
   ${me&&me.status==="waiting"?tipCard():""}
-  ${me&&me.status==="pending"&&me.repeatReq?.square?`<div class="row">${me.payUrl?`<a class="btn" href="${esc(me.payUrl)}">Finish paying</a>`:""}<button class="btn ghost" id="paychk">Check again</button></div><button class="linkbtn" id="paycx">Cancel and pick a different song</button>`:""}
+  ${me&&me.status==="pending"&&(me.repeatReq?.square||me.skipin)?`<div class="row">${me.payUrl?`<a class="btn" href="${esc(me.payUrl)}">Finish paying</a>`:""}<button class="btn ghost" id="paychk">Check again</button></div><button class="linkbtn" id="paycx">Cancel and pick a different song</button>`:""}
   ${me&&me.repeatPaid&&me.status==="waiting"?`<div class="status ok"><span><b>Payment confirmed.</b> Thanks for the tip! You're in line to sing it.</span></div>`:""}
   ${S.lastErr?`<p class="note">${esc(S.lastErr)}</p>`:(me&&me.status==="waiting"&&(ix>2||me.set>=2||me.again)?"":`<p class="muted" style="text-align:center">This updates on its own. Keep this page open.</p>`)}
   ${backupMoved&&S.sheet.accepting?`<button class="btn" id="more">Sign up for Set ${S.sheet.set}</button>`:`<button class="btn ghost" id="more">Browse the songbook</button>`}
@@ -724,6 +747,7 @@ function vHost(){
     :r.skipReq?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} says they paid $${pay().fee} via ${esc(r.skipReq.method)} at ${fmtTime(r.skipReq.at)}. ${r.skipReq.method==="Venmo"?`Ask ${esc(r.name)} to show you the Venmo payment on their phone.`:`Check for a payment from ${esc(r.name)}.`} Only confirm once you've seen it.</span><div class="row"><button class="btn small" data-a="jump" data-confirm="Tap again: I saw the payment" data-id="${r.id}">I saw the payment, move to next</button><button class="btn small ghost" data-a="jump" data-cash="1" data-confirm="Tap again: I have the cash" data-id="${r.id}">Paid cash</button><button class="btn small ghost" data-a="nopay" data-id="${r.id}">Not paid</button></div></div></div>`:""}
     ${r.status==="pending"&&r.repeatReq?.square?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} started a $${r.repeatFee||pay().repeatFee} Square payment to sing a song that was already taken (${fmtTime(r.repeatReq.at)}). They go into line by themselves once Square confirms it. Unfinished payments give up the spot after 5 minutes.</span><div class="row"><button class="btn small ghost" data-a="repeatno" data-id="${r.id}">Remove</button></div></div></div>`
     :r.status==="pending"&&r.repeatReq?.method==="Cash"?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> 💵 ${esc(r.name)} wants to pay $${r.repeatFee||pay().repeatFee} cash to sing a song that was already taken (${fmtTime(r.repeatReq?.at)}). Only confirm once the cash is in your hand.</span><div class="row"><button class="btn small" data-a="repeatok" data-cash="1" data-confirm="Tap again: I have the cash" data-id="${r.id}">Got the cash, add to line</button><button class="btn small ghost" data-a="repeatno" data-id="${r.id}">Not paid</button></div></div></div>`
+    :r.status==="pending"&&r.skipin?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} is paying $${pay().fee} by Square to skip the line (${fmtTime(r.skipReq?.at)}). They go to the front by themselves once Square confirms it.</span></div></div>`
     :r.status==="pending"?`<div class="acts" style="flex-direction:column;align-items:stretch"><div class="status" style="border-color:var(--warn)"><span><b class="unpaid">NOT PAID YET</b> ${esc(r.name)} says they paid $${r.repeatFee||pay().repeatFee} via ${esc(r.repeatReq?.method||"")} at ${fmtTime(r.repeatReq?.at)} to sing a song that was already taken. ${r.repeatReq?.method==="Venmo"?`Ask ${esc(r.name)} to show you the Venmo payment on their phone.`:`Check for a payment from ${esc(r.name)}.`} Only confirm once you've seen it.</span><div class="row"><button class="btn small" data-a="repeatok" data-confirm="Tap again: I saw the payment" data-id="${r.id}">I saw the payment, add to line</button><button class="btn small ghost" data-a="repeatok" data-cash="1" data-confirm="Tap again: I have the cash" data-id="${r.id}">Paid cash</button><button class="btn small ghost" data-a="repeatno" data-id="${r.id}">Not paid</button></div></div></div>`:`
     <div class="acts"><button class="btn small" data-a="done" data-id="${r.id}">Sang it</button>
     <button class="btn small ghost" data-a="up" data-id="${r.id}" ${i===0||(r.skipReq&&!r.jumped)?"disabled":""} aria-label="Move ${esc(r.name)} up">↑</button>
