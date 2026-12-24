@@ -22,6 +22,9 @@ function termsRecord(req, body, kind) {
 }
 const NEED_TERMS = "Please tick the box to agree to the terms first. (If you don't see a box, refresh this page.)";
 const SINGERS = 10, BACKUPS = 2, PER_SET = SINGERS + BACKUPS, LAST_SET = 3;
+// Sets 2 and 3: people who already sang tonight sign up in their own group (up to AGAIN_CAP per set),
+// so they never use one of the 10 singer or 2 backup spots kept for new singers. New singers still go first.
+const AGAIN_CAP = 10;
 const SET1_OPENS = 20 * 60 + 15;             // Set 1 sheet opens automatically at 8:15 pm
 const NEXT_SHEET_AT = { 2: "9:30", 3: "11:30" }; // shown to guests; hosts open sets 2 and 3 with a button
 const LOCK_AFTER = 5, LOCK_MS = 5 * 60e3;
@@ -122,22 +125,26 @@ const entrySet = (e) => e.set || 1;
 // Bonus spots don't use one of a set's singer or backup spots: paid skips, VIPs a host added,
 // and backups who moved up from the set before.
 const bonus = (e) => !!(e.jumped || e.vip || e.moved);
+const again = (e) => entrySet(e) >= 2 && (e.sungBefore || 0) > 0 && !bonus(e);
+const spotTaker = (e) => !bonus(e) && !again(e); // uses one of a set's new-singer or backup spots
 // Where tonight's sign-up stands: which sheet is current, whether it's open, and how full it is.
 function sheetStatus(d, cfg) {
   const sheet = d.sheet || { set: 1, open: null }; // open: null = Set 1 opens on the clock
   let open = sheet.open;
   if (open === null) { const m = chicagoMinutes(); open = !!cfg.testMode || m >= SET1_OPENS || m < 6 * 60; }
   // Paid skips don't take one of the singer or backup spots.
-  const count = d.entries.filter((e) => entrySet(e) === sheet.set && e.status !== "skipped" && !bonus(e)).length;
+  const count = d.entries.filter((e) => entrySet(e) === sheet.set && e.status !== "skipped" && spotTaker(e)).length;
   const full = count >= PER_SET;
+  const againCount = d.entries.filter((e) => entrySet(e) === sheet.set && e.status !== "skipped" && again(e)).length;
   return { set: sheet.set, open, full, accepting: open && !full, count, perSet: PER_SET, singers: SINGERS, backups: BACKUPS,
+    againCount, againCap: AGAIN_CAP, againOpen: open && sheet.set >= 2 && againCount < AGAIN_CAP,
     next: sheet.set < LAST_SET ? sheet.set + 1 : null, nextAt: NEXT_SHEET_AT[sheet.set + 1] || null, auto: sheet.open === null };
 }
 const nightPath = (loc) => "night/" + loc + "/" + nightKey();
 // status "pending" = a $20 repeat-song sign-up waiting for a host to confirm the payment. It holds its spot but isn't in line yet.
 const publicEntry = (e) => ({ id: e.id, name: e.name, song: e.song, artist: e.artist, status: e.status, set: entrySet(e), pos: e.pos, at: e.at, by: e.by, doneAt: e.doneAt, reopened: !!e.reopened,
   vip: !!e.vip, addedBy: e.addedBy || null, moved: !!e.moved, movedFrom: e.movedFrom || null, offeredFor: e.offeredFor || null, declined: !!e.declined,
-  jumped: !!e.jumped, skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
+  jumped: !!e.jumped, again: again(e), skipReq: reqView(e.skipReq), skipDenied: !!e.skipDenied,
   repeat: !!e.repeat, repeatReq: reqView(e.repeatReq), repeatPaid: !!e.repeatPaid, repeatDenied: !!e.repeatDenied, repeatFee: e.repeatFee || null,
   payVia: e.repeatVia || e.paidVia || null, override: e.override || null,
   payExpired: !!e.payExpired, payCancelled: !!e.payCancelled, left: !!e.left, payUrl: (sqOf(e) && sqOf(e).url) || null });
@@ -289,15 +296,18 @@ async function doSignup(cfg, body, opts) {
   const out = await update(nightPath(loc), { entries: [] }, (d) => {
     if (d.entries.length >= MAX_PER_NIGHT) return { __error: "Tonight's list is full. See the host at the stage.", status: 409 };
     const sh = sheetStatus(d, cfg);
-    if (!sh.accepting) {
+    const sungBefore = d.entries.filter((x) => x.device === device && x.status === "done").length;
+    const isAgain = sh.set >= 2 && sungBefore > 0;
+    if (isAgain ? !sh.againOpen : !sh.accepting) {
       let msg;
-      if (sh.set === 1 && sh.auto && !sh.open) msg = "Sign-ups for Set 1 open at 8:15 pm.";
+      if (isAgain && sh.open) msg = "Set " + sh.set + "'s spots for people who already sang tonight are full." + (sh.next ? " The Set " + sh.next + " sign-up opens around " + sh.nextAt + "." : " Thanks for singing with us tonight!");
+      else if (sh.set === 1 && sh.auto && !sh.open) msg = "Sign-ups for Set 1 open at 8:15 pm.";
       else if (sh.next) msg = "Set " + sh.set + " is full. The Set " + sh.next + " sign-up opens around " + sh.nextAt + ".";
       else msg = "Tonight's sign-ups are full. Thanks for coming out!";
       return { __error: msg, status: 409, closed: true };
     }
     // A backup from an earlier set who didn't get called can sign up again for the current set.
-    const isBackup = (e) => !bonus(e) && d.entries.filter((x) => entrySet(x) === entrySet(e) && x.status !== "skipped" && !bonus(x)).sort((a, b) => a.pos - b.pos).findIndex((x) => x.id === e.id) >= SINGERS;
+    const isBackup = (e) => spotTaker(e) && d.entries.filter((x) => entrySet(x) === entrySet(e) && x.status !== "skipped" && spotTaker(x)).sort((a, b) => a.pos - b.pos).findIndex((x) => x.id === e.id) >= SINGERS;
     for (const old of d.entries.filter((e) => e.device === device && e.status === "waiting" && entrySet(e) < sh.set && isBackup(e)))
       Object.assign(old, { status: "skipped", by: "Moved to Set " + sh.set, doneAt: new Date().toISOString() });
     // A backup who was asked to move up but picked a new song instead: their old spot goes to the already-sang list.
@@ -312,7 +322,7 @@ async function doSignup(cfg, body, opts) {
     if (mine) return { __error: "You're already in line with " + mine.song + ". Once you've sung, you can sign up again.", status: 409, id: mine.id };
     const e = { id: crypto.randomUUID().slice(0, 12), name, song, artist, status: "waiting", set: sh.set, pos: Date.now(), at: new Date().toISOString(), device };
     // Sets 2 and 3: people who haven't sung yet tonight go ahead of people who already have (paid skips are separate and always go first).
-    e.sungBefore = d.entries.filter((x) => x.device === device && x.status === "done").length;
+    e.sungBefore = sungBefore;
     if (sh.set >= 2 && e.sungBefore === 0) {
       const line = d.entries.filter((x) => x.status === "waiting").sort((a, b) => (entrySet(a) - entrySet(b)) || (a.pos - b.pos));
       // Once this set is under way, whoever is up now keeps their turn. During the break nobody is protected yet.
@@ -326,7 +336,7 @@ async function doSignup(cfg, body, opts) {
     if (repeat) Object.assign(e, { status: "pending", repeat: true, repeatFee: paymentsView(cfg).repeatFee,
       repeatReq: { method: opts.method, at: new Date().toISOString() }, ...(opts.terms ? { repeatTerms: opts.terms } : {}) });
     d.entries.push(e);
-    return { ok: true, id: e.id, backup: sh.count >= SINGERS ? sh.count - SINGERS + 1 : 0 };
+    return { ok: true, id: e.id, backup: !isAgain && sh.count >= SINGERS ? sh.count - SINGERS + 1 : 0 };
   });
   if (out.__error) return { error: { error: out.__error, id: out.id, taken: out.taken, closed: out.closed }, status: out.status || 400 };
   return { out, name, song };
@@ -357,7 +367,8 @@ export default async (req) => {
     if (route === "queue" && req.method === "GET") {
       const loc = url.searchParams.get("loc");
       if (!VENUES[loc]) return fail("Unknown location.");
-      return json(nightView(await loadNight(cfg, loc), cfg));
+      const n = await loadNight(cfg, loc), dev = clean(url.searchParams.get("device"), 64);
+      return json({ ...nightView(n, cfg), sungTonight: dev ? n.entries.filter((x) => x.device === dev && x.status === "done").length : 0 });
     }
     // Guest is back from the Square payment page (or tapped "check again"): check right away.
     if (route === "paycheck" && req.method === "POST") {
@@ -662,8 +673,10 @@ export default async (req) => {
           const s = Math.round(Number(body.set));
           if (!(s >= 1 && s <= LAST_SET)) return { __error: "Pick a set to end.", status: 400 };
           const nx = s < LAST_SET ? s + 1 : null, at = new Date().toISOString();
-          const counted = d.entries.filter((x) => entrySet(x) === s && x.status !== "skipped" && !bonus(x)).sort((a, b) => a.pos - b.pos);
-          for (const b of counted.slice(SINGERS).filter((x) => x.status === "waiting")) {
+          const counted = d.entries.filter((x) => entrySet(x) === s && x.status !== "skipped" && spotTaker(x)).sort((a, b) => a.pos - b.pos);
+          // Backups still waiting, and people singing again who didn't get called, are asked to move to the next set.
+          const againLeft = d.entries.filter((x) => entrySet(x) === s && x.status === "waiting" && again(x));
+          for (const b of [...counted.slice(SINGERS).filter((x) => x.status === "waiting"), ...againLeft]) {
             if (nx) Object.assign(b, { status: "offered", offeredFor: nx, offeredAt: at, by: "Set " + s + " ended", doneAt: at });
             else Object.assign(b, { status: "skipped", by: "Set " + s + " ended", doneAt: at });
           }
